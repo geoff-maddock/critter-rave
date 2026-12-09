@@ -252,7 +252,60 @@ function playStep(s,t){
     const n=K+sc[DIG.indexOf(c)];
     if (M.glitch && hash(bar*31+st)<0.2){ for (let j=0;j<4;j++) lead(t+j*s16/4,n+(j&1?12:0),s16/4*0.9,0.055,0.25,false); }
     else { lead(t,n,len*s16*0.92,peak?0.072:0.058,M.duty||0.25,len>=4); if (peak && M.dbl) lead(t,n+12,len*s16*0.9,0.028,0.125,false); } }
+  bandStep(t,st,bar,{K,sc,deg,ch,s16,spb,peak,bi});
 }
+/* ---------------- THE BAND: every critter on stage plays its own part ----------------
+   Each roster critter has an instrument that layers on top of the era's tune, in the
+   era's key and chords, so the crew you pick changes what you hear. J mutes the band. */
+const BAND={on:true,hits:[[],[],[]],heard:{}};
+try { if (localStorage.getItem('critterRaveBand')==='off') BAND.on=false; } catch(e){}
+let DCURVE=null;
+function fuzz(dest,drive){ if (!DCURVE){ DCURVE=new Float32Array(257); for (let i=0;i<257;i++) DCURVE[i]=Math.tanh((i/128-1)*5); }
+  const ws=AC.createWaveShaper(); ws.curve=DCURVE; ws.connect(dest); const g=AC.createGain(); g.gain.value=drive||2; g.connect(ws); return g; }
+function gtr(t,notes,dur,v,cut){ const f=fuzz(filt('lowpass',cut||2200,1,vca(t,v,0.004,dur)));
+  notes.forEach(m=>{ const o=osc('sawtooth',mtof(m),t,dur,f); o.detune.value=rnd()*14-7; }); }
+function swell(t,dur,v,att){ const g=AC.createGain(); g.connect(MASTER); if (DSEND) g.connect(DSEND); g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(v,t+min(att,dur*0.4)); g.gain.setValueAtTime(v,t+dur*0.75); g.gain.linearRampToValueAtTime(0.0001,t+dur); return g; }
+function strings(t,notes,dur,v){ const lp=filt('lowpass',2600,0,swell(t,dur,v,0.3)); notes.forEach(m=>[-9,9].forEach(d=>{ const o=osc('sawtooth',mtof(m),t,dur,lp); o.detune.value=d; })); }
+function organPad(t,notes,dur,v){ const g=swell(t,dur,v,0.12); notes.forEach(m=>{ osc('sine',mtof(m),t,dur,g); osc('sine',mtof(m+12),t,dur,g); pulse(mtof(m+19),t,dur,vca(t,v*0.12,0.1,dur,g),0.5); }); }
+function acid(t,m,dur,v,acc){ const g=env(t,v*(acc?1.5:1),dur), lp=filt('lowpass',300,13,g);
+  lp.frequency.setValueAtTime(acc?2800:1300,t); lp.frequency.exponentialRampToValueAtTime(200,t+max(0.05,dur)); osc('sawtooth',mtof(m),t,dur,lp); }
+function hoover(t,m,dur,v){ const g=vca(t,v,0.03,dur); if (DSEND) g.connect(DSEND); const lp=filt('lowpass',2600,2,g);
+  [[0,-22],[0,22],[-12,0],[12,6]].forEach(([o,d])=>{ const s=osc('sawtooth',mtof(m+o+4),t,dur,lp); s.detune.value=d;
+    s.frequency.exponentialRampToValueAtTime(mtof(m+o),t+0.16); s.frequency.setValueAtTime(mtof(m+o),t+dur*0.7); s.frequency.exponentialRampToValueAtTime(mtof(m+o-5),t+dur); }); }
+function tamb(t,v){ cnz(t,0.07,filt('bandpass',8500,1.4,vca(t,v,0.001,0.06)),3); }
+function pluck(t,m,dur,v){ const g=vca(t,v,0.002,dur); if (DSEND) g.connect(DSEND); pulse(mtof(m),t,dur,filt('lowpass',2400,0,g),0.5); }
+function dubStab(t,notes,dur,v){ const g=env(t,v,dur); if (DSEND) g.connect(DSEND); notes.forEach(m=>pulse(mtof(m),t,dur,g,0.25)); }
+function sirenAt(t,v){ const g=vca(t,v,0.02,0.9); if (DSEND) g.connect(DSEND); const o=pulse(500,t,0.9,g,0.5);
+  o.frequency.linearRampToValueAtTime(1100,t+0.45); o.frequency.linearRampToValueAtTime(600,t+0.9); }
+/* name: [instrument, part(t, step, bar, C) -> true when it played a note] */
+const BANDPARTS={
+  SCRAPS:['punk guitar',(t,st,bar,C)=>{ if (st%2 || !(C.peak||(bar&1))) return; const r=C.K-12+C.sc[C.deg]; gtr(t,[r,r+7],C.s16*0.8,0.11); return true; }],
+  KANDI:['sparkle arp',(t,st,bar,C)=>{ if (!(C.peak||C.bi>=2)) return; lead(t,C.K+24+C.ch[st%3]+(st%6>=3?12:0),C.s16*0.6,0.085,0.125,false); return true; }],
+  VESPER:['crypt organ',(t,st,bar,C)=>{ if (st) return; organPad(t,C.ch.map(n=>C.K+n),16*C.s16,0.012); return true; }],
+  BUBBLES:['dub siren',(t,st,bar,C)=>{ if (st===4||st===12){ dubStab(t,C.ch.map(n=>C.K+12+n),C.s16*0.8,0.05); return true; }
+    if (C.bi===3 && st===8){ sirenAt(t,0.05); return true; } }],
+  RINSE:['breakbeat',(t,st,bar,C)=>{ const p=(bar&1)?'..g.g..g..gg.g.g':'..g...g.g.g...g.'; if (p[st]==='g'){ snare(t,0.16); return true; } if (st&1) hat(t,0.12,false); }],
+  WELLER:['tambourine',(t,st,bar,C)=>{ if (st%4===2){ tamb(t,0.3); return true; } if (st%4===0) tamb(t,0.12); if (C.bi===3 && st===14){ lead(t,C.K+24+C.ch[2],C.s16*3,0.02,0.5,true); return true; } }],
+  GRUMBO:['doom guitar',(t,st,bar,C)=>{ if (st || (bar&1)) return; const r=C.K-24+C.sc[C.deg]; gtr(t,[r,r+7,r+12],32*C.s16,0.065,1300); return true; }],
+  LILYPAD:['psy bass',(t,st,bar,C)=>{ if (st%4===0) return; pbass(t,C.K-12+C.sc[C.deg]+(st%4===3&&C.bi===3?7:0),C.s16*0.55,0.08,0); return true; }],
+  HAKKUH:['hoover',(t,st,bar,C)=>{ if (st || C.bi%2) return; hoover(t,C.K+C.sc[C.deg],8*C.s16,0.07); return true; }],
+  MOPEY:['sad guitar',(t,st,bar,C)=>{ if (st%2) return; const ns=[C.ch[0],C.ch[1],C.ch[2],C.ch[1]+12-12*(bar&1)]; pluck(t,C.K+12+ns[(st/2)%4],C.s16*1.8,0.06); return true; }],
+  GLORIA:['disco strings',(t,st,bar,C)=>{ if (st===0 && C.bi%2===0){ strings(t,C.ch.map(n=>C.K+12+n),32*C.s16*0.95,0.012); return true; }
+    if (C.bi===3 && st>=12){ lead(t,C.K+24+C.sc[(C.deg+st-12)%8],C.s16*0.9,0.02,0.5,false); return true; } }],
+  KRAH:['acid 303',(t,st,bar,C)=>{ const h=hash(st*7+(bar&1)*31+5); if (h>0.62) return;
+    const n=C.K-12+C.sc[(C.deg+floor(hash(st*13+1)*5))%8]+(hash(st*5+2)<0.25?12:0); acid(t,n,C.s16*0.85,0.045,hash(st*3+9)<0.3); return true; }]};
+const instOf=name=>(BANDPARTS[name]||['',null])[0];
+function bandStep(t,st,bar,C){ if (!BAND.on) return;
+  for (let i=0;i<SLOT.length;i++){ const nm=ROSTER[SLOT[i]].name, p=BANDPARTS[nm]; if (!p) continue;
+    let hit=false; try { hit=p[1](t,st,bar,C); } catch(e){}
+    if (hit){ const H=BAND.hits[i]; H.push(t); if (H.length>8) H.shift(); }
+    if (st===0 && !BAND.heard[nm]){ BAND.heard[nm]=1; if (Object.keys(BAND.heard).length>=ROSTER.length && typeof trophy==='function') trophy('band'); } } }
+/* true for a moment whenever that slot's instrument sounds */
+function bandLit(i){ if (!AC || !audioOn) return false; const now=AC.currentTime; return BAND.hits[i].some(x=>x<=now && now-x<0.12); }
+function toggleBand(){ BAND.on=!BAND.on; try { localStorage.setItem('critterRaveBand',BAND.on?'on':'off'); } catch(e){}
+  toast(BAND.on?'THE BAND IS BACK: '+SLOT.map(ri=>ROSTER[ri].name+' ('+instOf(ROSTER[ri].name)+')').join(', '):'BAND OFF: JUST THE TUNE',BAND.on?3:9); }
+
 
 /* ---------------- SDF primitives ---------------- */
 let CAPH=0;
@@ -1151,7 +1204,7 @@ function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.
 /* swapping critters in and out */
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
-  SLOT[i]=ri; CRIT[i]=spawn(ri,i); poof(i); }
+  SLOT[i]=ri; CRIT[i]=spawn(ri,i); poof(i); if (BAND.on && instOf(ROSTER[ri].name)) toast(ROSTER[ri].name+' JOINS ON '+instOf(ROSTER[ri].name).toUpperCase(),ROSTER[ri].tagHue); }
 function cycleSlot(i){ let ri=SLOT[i]; do ri=(ri+1)%ROSTER.length; while (SLOT.includes(ri)); setSlot(i,ri); }
 function shuffleCrew(){ const p=ROSTER.map((_,i)=>i).sort(()=>rnd()-0.5); for (let i=0;i<3;i++){ SLOT[i]=p[i]; CRIT[i]=spawn(p[i],i); poof(i); } vibeShuffle(); }
 function poof(i){ const c=CRIT[i], R=ROSTER[c.ri]; sfx(whoosh); fogBurst=max(fogBurst,0.45); c.lastTouch=T;
@@ -1925,6 +1978,8 @@ function drawOverlays(){
   if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
   drawReqBubble();
   /* name tags and pops */
+  CRIT.forEach((c,ci)=>{ if (!BAND.on || !instOf(c.name)) return; const h=headWorld(c,(c.tagDy||1.1)+0.3), lit=bandLit(ci);
+    text3((lit?'~ ':'  ')+instOf(c.name)+(lit?' ~':'  '),h[0],h[1],h[2],lit?NH(c.tagHue+floor(T*6)):40,lit?1:0.6,0); });
   for (const c of CRIT){ const h=headWorld(c,c.tagDy||1.1);
     text3(c.name+' ['+movesOf(c)[c.mi][0]+']',h[0],h[1],h[2],HUE0+c.tagHue,0.95,0); }
   for (const p of POPS){ const f=p.age/p.life; text3(p.txt,p.x,p.y+0.35+f*0.8,p.z,p.m,f>0.75?(1-f)*4:1,0); }
@@ -1944,7 +1999,7 @@ function crewPanel(B){
   let r=r0+2;
   ROSTER.forEach((R,ri)=>{ const on=SLOT.indexOf(ri);
     hpush(r,c0,blank,bh,1);
-    hpush(r,c0+2,(on>=0?'> ':'  ')+R.name.padEnd(9)+R.animal.padEnd(10)+R.scene,on>=0?HUE0+R.tagHue:47,on>=0?1:0.85);
+    hpush(r,c0+2,(on>=0?'> ':'  ')+R.name.padEnd(9)+R.animal.padEnd(10)+(R.scene+'  ').padEnd(16)+'plays: '+instOf(R.name),on>=0?HUE0+R.tagHue:47,on>=0?1:0.85);
     let bc=c0+W-15;
     for (let k=0;k<3;k++){ const lab='['+(k+1)+']', id='slot'+ri+'-'+k, hot=hoverBtn&&hoverBtn.label===id, here=SLOT[k]===ri;
       hpush(r,bc,lab,here?HUE0+R.tagHue:hot?42:40,here||hot?1:0.7); BTN.push({r,c0:bc,c1:bc+2,act:()=>setSlot(k,ri),label:id}); bc+=4; }
@@ -1993,7 +2048,7 @@ function ctl(r,c,key,txt,act,on){ const id='ctl:'+key+txt, hot=hoverBtn&&hoverBt
 const ctlW=(key,txt,on)=>key.length+1+txt.length+(on!==undefined?3:2);
 const CTLGROUPS=()=>[
   [['E','party',toggleEvent],['C','crew',toggleCrew],['SPACE','drop',triggerDrop]],
-  [['L','lasers',()=>lasersOn=!lasersOn,lasersOn],['F','fog',doFog,fogOn],['S','strobe',()=>strobeOn=!strobeOn,strobeOn],['M','sound',()=>{ startAudio(); toggleMute(); },!muted]],
+  [['L','lasers',()=>lasersOn=!lasersOn,lasersOn],['F','fog',doFog,fogOn],['S','strobe',()=>strobeOn=!strobeOn,strobeOn],['M','sound',()=>{ startAudio(); toggleMute(); },!muted],['J','band',toggleBand,BAND.on]],
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['?','help',toggleHelp],['H','hide',toggleHud]]];
 const HELPCOLS=[
@@ -2001,7 +2056,7 @@ const HELPCOLS=[
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],[''],
   ['SCENES & CREW'],['click a scene','music, crew, colours, lights'],['V / shift+V','next / previous scene'],['G / shift+G','change the place around the stage'],['B','back to the base scene'],['C','crew panel'],['X','shuffle the crew'],
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
- [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],[''],
+ [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','the band: each critter plays its own part'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['R','replay the intro'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],[''],
@@ -2109,7 +2164,7 @@ const TROPHIES=[
   ['peak','PEAK TIME',200,'fill the crowd meter all the way'], ['peak3','ABSOLUTE PANDEMONIUM',600,'hit peak time 3 times'],
   ['dead','CLEARED THE ROOM',-20,'bore the crowd to death'], ['req1','CROWD PLEASER',50,'do what the crowd shouts for'],
   ['req10','PEOPLE PLEASER',400,'do 10 crowd requests'], ['reqfast','LIGHTNING DJ',150,'do a crowd request in under 3 seconds'],
-  ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row']];
+  ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row'], ['band','SUPERGROUP',300,'hear all 12 critters play their instruments']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2404,7 +2459,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); }
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand();
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
   else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
