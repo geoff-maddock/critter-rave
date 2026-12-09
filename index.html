@@ -2077,7 +2077,7 @@ const HELPCOLS=[
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
   const cw=54, two=COLS>=cw*2+8, cols=two?HELPCOLS:[HELPCOLS[0].concat([['']],HELPCOLS[1])];
-  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+9+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
+  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+11+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2086,13 +2086,16 @@ function helpPanel(B){
   cols.forEach((col,ci)=>{ const x=c0+3+ci*(cw+1);
     col.forEach((ln,j)=>{ const r=r0+2+j; if (ln.length===1){ if (ln[0]) hpush(r,x,ln[0],HUE0+((ci*4+j+floor(B/2))%12),1); return; }
       if (ln[0]) hpush(r,x,ln[0],41,1); hpush(r,x+22,ln[1].slice(0,cw-23),47,0.85); }); });
-  soundSettings(c0+3,r0+3+nL,W-6,B);
+  partySettings(c0+3,r0+3+nL,B); soundSettings(c0+3,r0+5+nL,W-6,B);
   hpush(r0+H-1,c0,edge,bh,1);
   const cl=' [?] or click here to close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:toggleHelp,label:cl}); hpush(r0+H-1,c0+W-3-cl.length,cl,HUE0+((floor(B)+6)%12),1);
 }
 /* SOUND SETTINGS, inside the help panel: click any switch */
 function hswitch(r,c,lab,on,act,id,hue){ const t=(on?'[x] ':'[ ] ')+lab, hot=hoverBtn&&hoverBtn.label===id;
   hpush(r,c,t,hot?42:on?(hue===undefined?47:NH(hue)):40,hot||on?1:0.55); BTN.push({r,c0:c,c1:c+t.length-1,act,label:id}); return t.length+3; }
+function partySettings(x,r,B){
+  hpush(r,x,'PARTY SETTINGS',HUE0+((floor(B/2)+6)%12),1); r++;
+  hswitch(r,x,'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'); }
 function soundSettings(x,r,w,B){
   hpush(r,x,'SOUND SETTINGS',HUE0+(floor(B/2)%12),1); hpush(r,x+16,'click to switch, saved for next time',40,0.6);
   let c=x; r++;
@@ -2444,7 +2447,12 @@ function drawPyro(){
    ====================================================================== */
 var GLW, GLOWON;   // cells drawn by glowing things stay lit in a power cut
 let DARK=0;
-const EVT={cur:null,next:50+rnd()*30,seen:{}};
+const EVT={cur:null,next:50+rnd()*30,seen:{},on:true};
+try { if (localStorage.getItem('critterRaveEvents')==='off') EVT.on=false; } catch(e){}
+/* switching events off stops the one in progress without its ending (no penalty, no blackout) */
+function toggleEvents(){ EVT.on=!EVT.on; try { localStorage.setItem('critterRaveEvents',EVT.on?'on':'off'); } catch(e){}
+  if (!EVT.on && EVT.cur){ EVT.cur=null; applyTone(); }
+  EVT.next=50+rnd()*30; toast(EVT.on?'RANDOM EVENTS ON':'RANDOM EVENTS OFF  (Y still sets one off)',EVT.on?3:9); }
 const EVNAMES={power:'POWER CUT',cops:'NOISE COMPLAINT',conga:'CONGA LINE',invader:'STAGE INVADER',nan:'NAN CROWD SURF'};
 function evDone(id){ EVT.seen[id]=1; trophy('event1'); if (Object.keys(EVNAMES).every(k=>EVT.seen[k])) trophy('events5'); }
 const EVENTS={
@@ -2489,7 +2497,7 @@ function randomEvent(){ const ok=Object.keys(EVENTS).filter(k=>EVENTS[k].can() &
 function eventTick(dt){
   const e=EVT.cur; DARK+=(((e&&e.id==='power')?1:0)-DARK)*min(1,dt*(DARK<0.5?10:3));
   if (e){ if ((e.E.tick&&e.E.tick(e)) || T-e.t0>e.dur) endEvent(); return; }
-  if (!started || panelOpen() || SEC!==0) return;
+  if (!EVT.on || !started || panelOpen() || SEC!==0) return;
   EVT.next-=dt; if (EVT.next<=0) randomEvent(); }
 function drawEvents(){ const e=EVT.cur; if (e && e.E.draw) e.E.draw.call(e.E,e); }
 /* clickable people in the world, and the noise-complaint lights */
