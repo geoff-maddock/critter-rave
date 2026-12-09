@@ -1251,7 +1251,7 @@ function confetti(n,fromTop){ for (let i=0;i<n;i++){ const side=rnd()<0.5?-1:1;
 function tossGlowstick(tx,tz){ const sx=clamp(tx*0.5+(rnd()-0.5)*3,-8,8), sy=0.4, sz=4.6, TT=1.0, g=7;
   STICKS.push({x:sx,y:sy,z:sz,vx:(tx-sx)/TT,vy:-sy/TT+0.5*g*TT,vz:(tz-sz)/TT,a:rnd()*TAU,va:(rnd()<0.5?-1:1)*(8+rnd()*6),landed:false,age:0,hue:floor(rnd()*12)});
   if (STICKS.length>STICKMAX) STICKS.shift(); sfx(whoosh); }
-function onBeat(bi){ hypeBeat(bi);
+function onBeat(bi){ hypeBeat(bi); pyroBeat(bi);
   if (bi%8===4){ const p=pick(CROWD); POPS.push({txt:(SCENE&&rnd()<0.6?pick(SCENE.say):rnd()<0.6?pick(ERA.say):pick(SLOGANS))+'!',x:p.x,y:p.h+0.7,z:p.z,age:0,life:2.4,m:HUE0+floor(rnd()*12)}); }
   for (let i=0;i<3;i++) if ((bi+i*11)%32===0 && T-CRIT[i].lastTouch>25) nextMove(i,true);
   if (fogOn && bi%8===0) fogJet(false);
@@ -1457,7 +1457,8 @@ function setCamera(dt){
   if (!TOUR.mode && TOUR.from && T-TOUR.out<1.8) pose=mixPose(TOUR.from,pose,sm((T-TOUR.out)/1.8));
   TOUR.last=pose;
   const yaw=pose.yaw+(rnd()-0.5)*shake, pitch=clamp(pose.pitch+0.004*sin(CLK.B*PI)+(rnd()-0.5)*shake,-0.6,1.3);
-  const dist=pose.d*(1-0.1*bnc), tx=pose.t[0], ty=pose.t[1]+0.5*bnc, tz=pose.t[2];
+  const pun=(!RM && SEC===2)?0.16*exp(-max(0,CLK.B-SONG.drop)*2.5):0;
+  const dist=pose.d*(1-0.1*bnc-pun), tx=pose.t[0], ty=pose.t[1]+0.5*bnc, tz=pose.t[2];
   RO=[tx+dist*sin(yaw)*cos(pitch), ty+dist*sin(pitch), tz+dist*cos(yaw)*cos(pitch)];
   let fx=tx-RO[0], fy=ty-RO[1], fz=tz-RO[2]; let l=sqrt(fx*fx+fy*fy+fz*fz); FWD=[fx/l,fy/l,fz/l];
   let rx=-FWD[2], rz=FWD[0]; l=sqrt(rx*rx+rz*rz); RGT=[rx/l,0,rz/l];
@@ -1486,7 +1487,7 @@ function update(dt){
     if (eraShown!==ERA && T-eraT>0.8) announceEra(eraShown===null); }
   KICK=SEC===1&&buildK>0.5?0.3:exp(-fract(B)*6);
   const bi=floor(B); if (bi!==lastBeatI){ lastBeatI=bi; onBeat(bi); }
-  flashAmt = (!RM && SEC===2) ? exp(-(B-SONG.drop)*5) : 0;
+  flashAmt = (!RM && SEC===2) ? max(exp(-(B-SONG.drop)*5), B-SONG.drop<8?0.2*exp(-fract(B)*9):0) : 0;
   fogBurst=fogOn?max(0.55,fogBurst-dt/14):max(0,fogBurst-dt/6);
   FOGA=0.35+0.65*fogBurst+(SEC===2?0.15:0); FOGH=1.3+1.5*fogBurst;
   for (let i=CLOUDS.length-1;i>=0;i--){ const p=CLOUDS[i]; p.age+=dt; if (p.age<0) continue; if (p.age>p.life){ CLOUDS.splice(i,1); continue; }
@@ -1953,17 +1954,18 @@ function drawOverlays(){
   const B=CLK.B;
   if (ENV.props) ENV.props(B); drawEnvP();
   /* lasers */
-  if (lasersOn || SEC===2 || (SEC===1&&buildK>0.5)){
+  if (lasersOn || SEC>=1){ const bk=SEC===1?buildK:0;
     const hue=SEC===2?floor(B*2)%12:4, em=[[-6,6.0,0.25],[6,6.0,0.25],[0,6.55,-6.2]];
-    for (let e=0;e<3;e++){ const E=em[e]; for (let i=0;i<3;i++){ const ph=B*PI/4*(e===1?-1:1)+i*0.55+e;
-      line3(E[0],E[1],E[2],E[0]*0.3+10*sin(ph),-1.2+3.5*(0.5+0.5*sin(ph*0.7+i)),7.5,HUE0+((hue+(e===2?6:0))%12),0.95); }
+    for (let e=0;e<3;e++){ const E=em[e]; for (let i=0;i<3;i++){ const ph=B*PI/4*(e===1?-1:1)*(1+3*bk)+i*0.55+e;
+      line3(E[0],E[1],E[2],E[0]*0.3+10*(1-0.75*bk)*sin(ph),-1.2+3.5*(0.5+0.5*sin(ph*0.7+i)),7.5,HUE0+((hue+(e===2?6:0))%12),0.95); }
       text3('O',E[0],E[1],E[2],HUE0+hue,1); } }
+  drawPyro();
   /* glowstick trails */
   for (const p of TRAIL){ const age=T-p.t; if (age>p.L) continue; const f=1-age/p.L; const q=proj(p.x,p.y,p.z);
     if (q) putI(q[0],q[1],q[2],f>0.7?'*':f>0.35?'+':'.',HUE0+p.h,0.4+0.6*f); }
   /* thrown glowsticks */
   for (const s of STICKS){ let ddx, ddy, ddz; if (s.landed){ ddx=cos(s.a)*0.25; ddy=0; ddz=sin(s.a)*0.25; } else { ddx=cos(s.a)*0.25; ddy=sin(s.a)*0.25; ddz=0; }
-    const f=s.age>25?1-(s.age-25)/5:1; line3(s.x-ddx,s.y-ddy,s.z-ddz,s.x+ddx,s.y+ddy,s.z+ddz,HUE0+s.hue,(0.75+0.25*sin(T*6+s.a))*f); }
+    const f=s.age>40?1-(s.age-40)/5:1; line3(s.x-ddx,s.y-ddy,s.z-ddz,s.x+ddx,s.y+ddy,s.z+ddz,HUE0+s.hue,(0.75+0.25*sin(T*6+s.a))*f); }
   /* fog machines and their clouds */
   if (fogOn || CLOUDS.length){ for (const sd of [-1,1]){ const blast=fogOn&&fract(B/8)<0.12; sprite3(sd<0?['.----.','|FOG |>'+(blast?'~~':''),"'----'"]:['.----.',(blast?'~~':'')+'<| FOG|',"'----'"],sd*7.8,0.4,2.3,fogOn?47:45,fogOn?0.9:0.5); } }
   for (const p of CLOUDS){ if (p.age<0) continue; const f=p.age/p.life, q=proj(p.x,p.y,p.z); if (!q) continue;
@@ -2402,6 +2404,30 @@ function beatJudge(i){ if (!VIBE.on) return; const c=CRIT[i]; if (!c) return;
   const h=headWorld(c,(c.tagDy||1.1)+0.7); POPS.push({txt:lab,x:h[0],y:h[1],z:h[2],age:0,life:1.2,m});
   if (pts) vibes(pts,lab); }
 
+/* ======================================================================
+   DROPS THAT HIT HARDER: flame jets, CO2 cannons and confetti cannons at the
+   front of the stage, fired on the drop and then every couple of beats.
+   ====================================================================== */
+const PYRO=[]; const JETS=[-6.6,-3.4,3.4,6.6], JZ=2.9;
+function fireWhoosh(){ const t=AC.currentTime; const f=filt('bandpass',500,1.2,vca(t,0.2,0.01,0.55)); f.frequency.setValueAtTime(300,t); f.frequency.exponentialRampToValueAtTime(1400,t+0.15); f.frequency.exponentialRampToValueAtTime(400,t+0.55); noise(t,0.6,f); }
+function co2Hiss(){ const t=AC.currentTime; noise(t,1.3,filt('highpass',2500,0,vca(t,0.16,0.02,1.2))); }
+function cannonBoom(){ const t=AC.currentTime; const o=osc('triangle',150,t,0.3,vca(t,0.5,0.002,0.28)); o.frequency.exponentialRampToValueAtTime(40,t+0.25); noise(t,0.25,filt('lowpass',1800,0,vca(t,0.22,0.002,0.2))); }
+function pyro(k,x,dur){ PYRO.push({k,x,t0:T,dur}); }
+function pyroBeat(bi){ const j=bi-SONG.drop; if (j<0 || j>=16) return;
+  if (j===0){ JETS.forEach(x=>pyro('fire',x,0.9)); pyro('co2',-1.6,1.4); pyro('co2',1.6,1.4); confetti(120,false); sfx(fireWhoosh); sfx(co2Hiss); sfx(cannonBoom); }
+  else if (j%2===0){ const outer=j%4===0; JETS.filter(x=>(abs(x)>5)===outer).forEach(x=>pyro('fire',x,0.7)); sfx(fireWhoosh); }
+  if (j===8){ pyro('co2',-1.6,1.2); pyro('co2',1.6,1.2); sfx(co2Hiss); confetti(80,false); sfx(cannonBoom); } }
+function drawPyro(){
+  if (SEC>=1) for (const x of JETS) text3(SEC===1&&fract(CLK.B*2)<0.5?'[!]':'[_]',x,0.25,JZ,SEC===1?NH(0):45,0.7);
+  for (let i=PYRO.length-1;i>=0;i--){ const p=PYRO[i], a=(T-p.t0)/p.dur; if (a>1){ PYRO.splice(i,1); continue; }
+    if (p.k==='fire'){ const h=3.6*sin(PI*sqrt(a)), n=max(1,floor(h/0.17));
+      for (let k=0;k<n;k++){ const f=k/max(1,n-1), y=0.4+k*0.17, w=0.1+0.28*f, wob=0.1*sin(T*31+k*1.7+p.x)*(0.4+f);
+        for (let s=-2;s<=2;s++){ if (hash(k*13+s*7+floor(T*24)+p.x*5)>0.9-f*0.45) continue; const q=proj(p.x+s*w*0.5+wob,y,JZ); if (!q) continue;
+          putI(q[0],q[1],q[2],f<0.25?'@':f<0.55?'#':f<0.8?'*':'^',f<0.3?NH(2):f<0.65?NH(1):NH(0),1-0.4*f*a); } } }
+    else { const top=4.4*min(1,a*3);
+      for (let k=0;k<70;k++){ const rr=hash(k*17+floor(T*30)+p.x*3), y=0.35+rr*top, sp=(0.12+rr*1.4*a)*(hash(k*29+floor(T*30))-0.5)*2;
+        const q=proj(p.x+sp,y,JZ-0.1); if (q) putI(q[0],q[1],q[2],rr<0.3?'%':rr<0.6?'o':rr<0.85?'~':'.',47,(1-a)*(0.6+0.4*(1-rr))); } } } }
+
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 function render(){
@@ -2447,7 +2473,7 @@ const MIRC={'/':'\\','\\':'/','(':')',')':'(','<':'>','>':'<','[':']',']':'[','{
 const GL="!#$%&*+=?@ABCDEFGHJKLMNOPQRSTUVWXYZ0123456789/\\|<>{}[]~";
 function compose(){
   const ft=T-FORM0, forming=ft<3.2, B=CLK.B;
-  const strobe=strobeOn && !RM && fract(B*2)<0.22;
+  const strobe=!RM && ((strobeOn && fract(B*(SEC===1?2+6*buildK:2))<0.22) || (SEC===1 && buildK>0.75 && fract(B*8)<0.25));
   const fl=strobe?1:flashAmt;
   const hud=new Map();
   for (const h of HUD){ const [row,col,s,m,l]=h; for (let i=0;i<s.length;i++){ const c=col+i; if (c>=0&&c<COLS&&row>=0&&row<ROWS) hud.set(row*COLS+c,[s[i],m,l]); } }
