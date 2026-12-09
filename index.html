@@ -1085,7 +1085,7 @@ function map(x,y,z){
    ====================================================================== */
 let fogOn=false, FOGH=1.3, FOGA=0.35; const CLOUDS=[];
 let T=0, SEC=0, buildK=0, KICK=0, flashAmt=0, fogBurst=0, lasersOn=false, strobeOn=false, FORM0=0, lastBeatI=0;
-const PARTS=[], POPS=[], STICKS=[], TRAIL=[];
+const PARTS=[], POPS=[], STICKS=[], TRAIL=[]; const STICKMAX=40, LITTER=25;
 const EQ=new Float32Array(28);
 const CROWD=[]; for (let i=0;i<18;i++) CROWD.push({x:-9+18*(i+0.2+rnd()*0.6)/18, z:3.9+rnd()*1.0, h:0.15+rnd()*0.35, type:floor(rnd()*4), ph:rnd(), phone:rnd()<0.22});
 const CROWD_SPR=[["\\o/"," | "],[" o/","/| "],["\\o "," |\\"],[" o ","/|\\"]];
@@ -1250,7 +1250,7 @@ function confetti(n,fromTop){ for (let i=0;i<n;i++){ const side=rnd()<0.5?-1:1;
   while (PARTS.length>700) PARTS.shift(); }
 function tossGlowstick(tx,tz){ const sx=clamp(tx*0.5+(rnd()-0.5)*3,-8,8), sy=0.4, sz=4.6, TT=1.0, g=7;
   STICKS.push({x:sx,y:sy,z:sz,vx:(tx-sx)/TT,vy:-sy/TT+0.5*g*TT,vz:(tz-sz)/TT,a:rnd()*TAU,va:(rnd()<0.5?-1:1)*(8+rnd()*6),landed:false,age:0,hue:floor(rnd()*12)});
-  if (STICKS.length>24) STICKS.shift(); sfx(whoosh); }
+  if (STICKS.length>STICKMAX) STICKS.shift(); sfx(whoosh); }
 function onBeat(bi){ hypeBeat(bi);
   if (bi%8===4){ const p=pick(CROWD); POPS.push({txt:(SCENE&&rnd()<0.6?pick(SCENE.say):rnd()<0.6?pick(ERA.say):pick(SLOGANS))+'!',x:p.x,y:p.h+0.7,z:p.z,age:0,life:2.4,m:HUE0+floor(rnd()*12)}); }
   for (let i=0;i<3;i++) if ((bi+i*11)%32===0 && T-CRIT[i].lastTouch>25) nextMove(i,true);
@@ -1500,7 +1500,7 @@ function update(dt){
     if (p.kind===0 && p.y<0.02 && abs(p.x)<STX && p.z<STZ && p.z>-6){ p.y=0.02; p.vx=p.vy=p.vz=0; } }
   for (let i=POPS.length-1;i>=0;i--){ POPS[i].age+=dt; if (POPS[i].age>POPS[i].life) POPS.splice(i,1); }
   updateFlys();
-  for (let i=STICKS.length-1;i>=0;i--){ const s=STICKS[i]; s.age+=dt; if (s.age>30){ STICKS.splice(i,1); continue; }
+  for (let i=STICKS.length-1;i>=0;i--){ const s=STICKS[i]; s.age+=dt; if (s.age>45){ STICKS.splice(i,1); continue; }
     if (!s.landed){ s.vy-=7*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.a+=s.va*dt;
       if (s.y<=0.03 && abs(s.x)<STX && s.z<STZ && s.z>-6){ s.y=0.03; s.landed=true; }
       else if (s.y<-1.15){ s.y=-1.15; s.landed=true; } } }
@@ -2176,7 +2176,7 @@ const TROPHIES=[
   ['bpm80','SLOTH MODE',80,'slow right down to 80 BPM'], ['whiplash','TEMPO WHIPLASH',100,'swing the tempo 100 BPM in 3 seconds'],
   ['drop1','DROP IT',30,'trigger a drop (SPACE)'], ['dropfast','MAXIMUM CARNAGE',250,'drop at 230 BPM or faster'],
   ['overload','SENSORY OVERLOAD',100,'lasers, fog and strobe all at once'], ['sticks50','GLOWSTICK GOBLIN',150,'throw 50 glowsticks'],
-  ['litter','LITTERBUG',-50,'leave far too many glowsticks lying around'], ['song1','CRATE DIGGER',500,'unlock a secret song'],
+  ['litter','LITTERBUG',-50,'have more than 25 glowsticks on the floor at once'], ['song1','CRATE DIGGER',500,'unlock a secret song'],
   ['song5','DUBPLATE SPECIALIST',1000,'unlock 5 secret songs'], ['rainbow','TASTE THE RAINBOW',140,'try every colour palette (K)'],
   ['tour','DIRECTOR\'S CUT',300,'watch the whole camera tour (T)'], ['combo8','COMBO BREAKER BREAKER',400,'reach a x8 combo'],
   ['mute','SILENT DISCO',20,'mute the music'], ['help','READ THE MANUAL',5,'open the help'],
@@ -2223,8 +2223,8 @@ function vibeShuffle(){ VIBE.cnt.shuffle++; VIBE.shuffles++; vibes(5,'SHUFFLED')
 function vibeFly(id){ VIBE.cnt.fly[id]=(VIBE.cnt.fly[id]||0)+1; const f=FLYPTS[id]||['FLYBY',20]; vibes(f[1],f[0]); VIBE.flys[id]=1; trophy('fly1');
   if (id==='duck' && ++VIBE.ducks>=3) trophy('duck3'); if (Object.keys(FLYPTS).every(k=>VIBE.flys[k])) trophy('flyall'); }
 function vibeDrop(){ VIBE.cnt.drop++; vibes(25,'DROP IT'); trophy('drop1'); if (CLK.bpm>=230) trophy('dropfast'); }
-function vibeStick(){ VIBE.cnt.stick++; VIBE.sticks++; vibes(1,'GLOWSTICK'); if (VIBE.sticks>=50) trophy('sticks50');
-  if (STICKS.length>30 && T-VIBE.litterT>12){ VIBE.litterT=T; vibes(-5,'LITTERING'); trophy('litter'); } }
+function vibeStick(){ VIBE.cnt.stick++; VIBE.sticks++; vibes(1,'GLOWSTICK',true); if (VIBE.sticks>=50) trophy('sticks50');
+  if (STICKS.length>LITTER && T-VIBE.litterT>8){ VIBE.litterT=T; vibes(-5,'LITTERING ('+STICKS.length+' ON THE FLOOR)'); trophy('litter'); } }
 function vibeSong(){ vibes(500,'SECRET SONG!',true); trophy('song1'); if (songsFound()-ERAS.length>=5) trophy('song5'); }
 /* everything else is noticed by watching the state once a frame */
 function vibeTick(){
@@ -2339,7 +2339,7 @@ function newReq(){ const q=pick(reqList()); HYPE.last=q[0];
   if (audioOn) sfx(beep); }
 function crowdPop(p,txt,m){ POPS.push({txt,x:p.x+(rnd()-0.5)*1.5,y:p.h+0.7,z:p.z,age:0,life:2.2,m}); }
 function reqDone(r){ const fast=T-r.t0<3; HYPE.req=null; HYPE.nextReq=18+rnd()*20; HYPE.done++; HYPE.failRow=0;
-  vibes(100,'CROWD PLEASED'+(fast?' (INSTANTLY)':'')); hype(25);
+  vibes(100,'CROWD PLEASED #'+HYPE.done+(fast?' (INSTANTLY)':'')); hype(25);
   for (let i=0;i<3;i++) crowdPop(pick(CROWD),pick(CHEER),NH(floor(rnd()*12))); confetti(40,true);
   trophy('req1'); if (HYPE.done>=10) trophy('req10'); if (fast) trophy('reqfast'); }
 function reqFail(r){ HYPE.req=null; HYPE.nextReq=15+rnd()*15; HYPE.failRow++;
@@ -2378,7 +2378,8 @@ function hypeHud(){ if (!VIBE.on || hudHidden || panelOpen()) return; const E=HY
   hpush(r,28,'] '+lab,pk?NH(floor(T*10)):41,1);
   { const bc=31+lab.length+3, bb=floor(CLK.B), fl=fract(CLK.B)<0.18; hpush(r,bc,'BEAT',41,0.9);
     for (let k=0;k<4;k++){ const on=(((bb%4)+4)%4)===k; hpush(r,bc+5+k*2,on?(fl?'@':'o'):'.',on?(fl?NH(floor(T*8)):47):40,on?1:0.4); }
-    if (BEAT.streak>1) hpush(r,bc+14,'streak '+BEAT.streak,NH(floor(T*6)),1); }
+    if (BEAT.streak>1) hpush(r,bc+14,'streak '+BEAT.streak,NH(floor(T*6)),1);
+    const ns=STICKS.length; if (ns>=5){ const over=ns>LITTER, t='glowsticks on floor '+ns+'/'+LITTER+(over?'  LITTERING!':''); hpush(r,bc+25,t,over?(floor(T*4)&1?NH(0):41):ns>LITTER-5?NH(2):40,over||ns>LITTER-5?1:0.7); } }
   const q=HYPE.req; if (!q || TOUR.mode) return;
   const left=max(0,q.dur-(T-q.t0)), w=max(20,COLS-54); let c=1;
   const seg=[['THE CROWD WANTS: ',41,1],['"'+q.txt+'"',NH(floor(T*6)),1],['  ('+q.hint+')  ',40,0.75],
