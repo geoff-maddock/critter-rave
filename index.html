@@ -92,7 +92,7 @@ function layout(){
   const r=document.getElementById('m').getBoundingClientRect(); CW=r.width/100; CHh=fs;
   COLS=floor(innerWidth/CW); ROWS=floor(innerHeight/CHh); NC=COLS*ROWS; ASP=(COLS*CW)/(ROWS*CHh);
   scr.style.left=((innerWidth-COLS*CW)/2)+'px'; scr.style.top=((innerHeight-ROWS*CHh)/2)+'px';
-  DEP=new Float32Array(NC); PKC=new Int8Array(NC); FCH=new Array(NC); FM=new Uint8Array(NC); FL=new Float32Array(NC);
+  DEP=new Float32Array(NC); PKC=new Int8Array(NC); FCH=new Array(NC); FM=new Uint8Array(NC); FL=new Float32Array(NC); GLW=new Uint8Array(NC);
   SNX=new Float32Array(NC); SNY=new Float32Array(NC); REV=new Float32Array(NC);
   for (let rr=0;rr<ROWS;rr++) for (let c=0;c<COLS;c++){ const k=rr*COLS+c, dx=(c/COLS-0.5)*2, dy=(rr/ROWS-0.5)*2;
     REV[k]=0.35+2.2*sqrt(dx*dx+dy*dy)/1.4142+0.4*hash(k*7+3); }
@@ -1479,7 +1479,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt);
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt);
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -1936,7 +1936,7 @@ function fogDen(px,py,pz){ if (py>=FOGH) return 0; const n=0.5+0.5*sin(px*0.8+T*
   const h=(FOGH-max(py,0))/FOGH; return max(0,n)*max(0,n)*h*FOGH; }
 /* ---- overlays ---- */
 function putI(c,r,dist,ch,m,l){ c=Math.round(c); r=Math.round(r); if (c<0||r<0||c>=COLS||r>=ROWS) return; const k=r*COLS+c;
-  if (dist<DEP[k]){ FCH[k]=ch; FM[k]=m; FL[k]=l; } }
+  if (dist<DEP[k]){ FCH[k]=ch; FM[k]=m; FL[k]=l; GLW[k]=GLOWON?1:0; } }
 function line3(ax,ay,az,bx,by,bz,m,l){
   const NEAR=0.3, za=(ax-RO[0])*FWD[0]+(ay-RO[1])*FWD[1]+(az-RO[2])*FWD[2], zb=(bx-RO[0])*FWD[0]+(by-RO[1])*FWD[1]+(bz-RO[2])*FWD[2];
   if (za<NEAR&&zb<NEAR) return;
@@ -1959,13 +1959,15 @@ function drawOverlays(){
     for (let e=0;e<3;e++){ const E=em[e]; for (let i=0;i<3;i++){ const ph=B*PI/4*(e===1?-1:1)*(1+3*bk)+i*0.55+e;
       line3(E[0],E[1],E[2],E[0]*0.3+10*(1-0.75*bk)*sin(ph),-1.2+3.5*(0.5+0.5*sin(ph*0.7+i)),7.5,HUE0+((hue+(e===2?6:0))%12),0.95); }
       text3('O',E[0],E[1],E[2],HUE0+hue,1); } }
-  drawPyro();
+  drawPyro(); drawEvents();
+  GLOWON=1;
   /* glowstick trails */
   for (const p of TRAIL){ const age=T-p.t; if (age>p.L) continue; const f=1-age/p.L; const q=proj(p.x,p.y,p.z);
     if (q) putI(q[0],q[1],q[2],f>0.7?'*':f>0.35?'+':'.',HUE0+p.h,0.4+0.6*f); }
   /* thrown glowsticks */
   for (const s of STICKS){ let ddx, ddy, ddz; if (s.landed){ ddx=cos(s.a)*0.25; ddy=0; ddz=sin(s.a)*0.25; } else { ddx=cos(s.a)*0.25; ddy=sin(s.a)*0.25; ddz=0; }
     const f=s.age>40?1-(s.age-40)/5:1; line3(s.x-ddx,s.y-ddy,s.z-ddz,s.x+ddx,s.y+ddy,s.z+ddz,HUE0+s.hue,(0.75+0.25*sin(T*6+s.a))*f); }
+  GLOWON=0;
   /* fog machines and their clouds */
   if (fogOn || CLOUDS.length){ for (const sd of [-1,1]){ const blast=fogOn&&fract(B/8)<0.12; sprite3(sd<0?['.----.','|FOG |>'+(blast?'~~':''),"'----'"]:['.----.',(blast?'~~':'')+'<| FOG|',"'----'"],sd*7.8,0.4,2.3,fogOn?47:45,fogOn?0.9:0.5); } }
   for (const p of CLOUDS){ if (p.age<0) continue; const f=p.age/p.life, q=proj(p.x,p.y,p.z); if (!q) continue;
@@ -2068,7 +2070,7 @@ const HELPCOLS=[
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
-  ['P','send a flyby right now'],['R','replay the intro'],[''],
+  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
@@ -2142,7 +2144,7 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud();
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud();
   if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
 }
@@ -2189,17 +2191,19 @@ const TROPHIES=[
   ['req10','PEOPLE PLEASER',400,'do 10 crowd requests'], ['reqfast','LIGHTNING DJ',150,'do a crowd request in under 3 seconds'],
   ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row'], ['band','SUPERGROUP',300,'hear all 12 critters play their instruments'],
   ['beat1','ON THE ONE',30,'click a critter right on the beat'], ['streak5','METRONOME',150,'5 perfect beats in a row'],
-  ['streak10','HUMAN DRUM MACHINE',400,'10 perfect beats in a row'], ['sloppy10','TWO LEFT FEET',-10,'miss the beat 10 times']];
+  ['streak10','HUMAN DRUM MACHINE',400,'10 perfect beats in a row'], ['sloppy10','TWO LEFT FEET',-10,'miss the beat 10 times'],
+  ['event1','WHAT JUST HAPPENED',30,'see a random event (Y)'], ['events5','EXPECT THE UNEXPECTED',250,'see all 5 random events'],
+  ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
 try { const o=JSON.parse(localStorage.getItem('critterRaveVibes')||'{}'); VIBE.best=o.best||0; VIBE.got=o.got||{}; VIBE.prog0=o.prog||null; if (o.on===false) VIBE.on=false; } catch(e){}
 function progOut(){ return {places:VIBE.places,scenes:VIBE.scenes,flys:VIBE.flys,moves:VIBE.moves,crews:VIBE.crews,pals:VIBE.pals,
-  sticks:VIBE.sticks,shuffles:VIBE.shuffles,ducks:VIBE.ducks,reqs:HYPE.done,peaks:HYPE.peaks,heard:BAND.heard,bestStreak:BEAT.best,sloppy:BEAT.sloppy}; }
+  sticks:VIBE.sticks,shuffles:VIBE.shuffles,ducks:VIBE.ducks,reqs:HYPE.done,peaks:HYPE.peaks,heard:BAND.heard,bestStreak:BEAT.best,sloppy:BEAT.sloppy,events:EVT.seen}; }
 function progIn(p){ if (!p) return; for (const k of ['places','scenes','flys','moves','crews','pals']) Object.assign(VIBE[k],p[k]||{});
   VIBE.sticks=max(VIBE.sticks,p.sticks||0); VIBE.shuffles=max(VIBE.shuffles,p.shuffles||0); VIBE.ducks=max(VIBE.ducks,p.ducks||0);
   HYPE.done=max(HYPE.done,p.reqs||0); HYPE.peaks=max(HYPE.peaks,p.peaks||0); Object.assign(BAND.heard,p.heard||{});
-  BEAT.best=max(BEAT.best,p.bestStreak||0); BEAT.sloppy=max(BEAT.sloppy,p.sloppy||0); }
+  BEAT.best=max(BEAT.best,p.bestStreak||0); Object.assign(EVT.seen,p.events||{}); BEAT.sloppy=max(BEAT.sloppy,p.sloppy||0); }
 function saveVibes(){ try { localStorage.setItem('critterRaveVibes',JSON.stringify({best:VIBE.best,got:VIBE.got,on:VIBE.on,prog:VIBE.init?progOut():VIBE.prog0})); } catch(e){} }
 const gotCount=()=>TROPHIES.filter(t=>VIBE.got[t[0]]).length;
 function vibes(pts,why,noCombo){ if (!VIBE.on) return;
@@ -2253,7 +2257,7 @@ const PROG={moves10:()=>[nk(VIBE.moves),10], moves25:()=>[nk(VIBE.moves),25], sh
   crews20:()=>[nk(VIBE.crews),20], duck3:()=>[VIBE.ducks,3], flyall:()=>[Object.keys(FLYPTS).filter(k=>VIBE.flys[k]).length,nk(FLYPTS)],
   place3:()=>[nk(VIBE.places),3], placeall:()=>[nk(VIBE.places),SETTINGS.length-1], sceneall:()=>[nk(VIBE.scenes),SCENES.length],
   sticks50:()=>[VIBE.sticks,50], rainbow:()=>[PALETTES.filter((_,i)=>VIBE.pals[i]).length,PALETTES.length], song5:()=>[max(0,songsFound()-ERAS.length),5],
-  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[nk(BAND.heard),ROSTER.length], sloppy10:()=>[BEAT.sloppy,10]};
+  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[nk(BAND.heard),ROSTER.length], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10]};
 function checkCollections(){ if (!VIBE.on) return; for (const id in PROG){ if (VIBE.got[id] || id==='sloppy10') continue; const [a,b]=PROG[id](); if (a>=b) trophy(id); } }
 function vibeInput(){ VIBE.inputT=T; VIBE.idled=false; }
 /* score line, bottom right, with the points popping up above it */
@@ -2428,6 +2432,65 @@ function drawPyro(){
       for (let k=0;k<70;k++){ const rr=hash(k*17+floor(T*30)+p.x*3), y=0.35+rr*top, sp=(0.12+rr*1.4*a)*(hash(k*29+floor(T*30))-0.5)*2;
         const q=proj(p.x+sp,y,JZ-0.1); if (q) putI(q[0],q[1],q[2],rr<0.3?'%':rr<0.6?'o':rr<0.85?'~':'.',47,(1-a)*(0.6+0.4*(1-rr))); } } } }
 
+/* ======================================================================
+   RANDOM EVENTS: every minute or two something happens on its own. Some just
+   happen; some want a response. Y sets one off right now.
+   ====================================================================== */
+var GLW, GLOWON;   // cells drawn by glowing things stay lit in a power cut
+let DARK=0;
+const EVT={cur:null,next:50+rnd()*30,seen:{}};
+const EVNAMES={power:'POWER CUT',cops:'NOISE COMPLAINT',conga:'CONGA LINE',invader:'STAGE INVADER',nan:'NAN CROWD SURF'};
+function evDone(id){ EVT.seen[id]=1; trophy('event1'); if (Object.keys(EVNAMES).every(k=>EVT.seen[k])) trophy('events5'); }
+const EVENTS={
+  power:{dur:7, can:()=>true,
+    start(e){ toast('POWER CUT!  ...lighters up',0); if (AC&&TONE) TONE.frequency.setTargetAtTime(380,AC.currentTime,0.05); },
+    end(e){ applyTone(); toast('POWER\'S BACK!!!',3); hype(20); vibes(60,'SURVIVED THE BLACKOUT',true); if (section(CLK.B)===0) triggerDrop(); },
+    draw(e){ GLOWON=1; for (let i=0;i<CROWD.length;i++){ const p=CROWD[i]; if (hash(i*7+3)>0.6) continue; const fl=hash(i+floor(T*14))>0.25;
+        text3(fl?'*':'+',p.x+0.15,p.h+0.75+0.05*sin(T*3+i),p.z,i%3?NH(1):47,fl?1:0.6,0); } GLOWON=0; } },
+  cops:{dur:16, can:()=>!hypePassive() && CLK.bpm>95,
+    start(e){ e.target=max(80,CLK.bpm-30); toast('NOISE COMPLAINT!  turn it down to '+e.target+' BPM (or mute) before they get here',0); },
+    tick(e){ if (floor((T-e.t0)/2)!==e.sb){ e.sb=floor((T-e.t0)/2); sfx(siren); }
+      if (CLK.bpm<=e.target || muted){ e.ok=true; return true; } },
+    end(e){ if (e.ok){ toast('THE COPS LEFT.  CARRY ON (YOU CAN TURN IT BACK UP)',3); vibes(150,'GOOD NEIGHBOUR',true); trophy('cops'); }
+      else { toast('THEY CUT THE POWER',0); vibes(-50,'SHUT DOWN BY THE COPS',true); setTimeout(()=>startEvent('power'),300); } },
+    hud(e){ const left=max(0,e.dur-(T-e.t0)), on=floor(T*6)&1;
+      for (let r=3;r<ROWS-3;r++){ hpush(r,0,'#',on?NH(0):NH(8),1); hpush(r,COLS-1,'#',on?NH(8):NH(0),1); }
+      const s='NOISE COMPLAINT: get under '+e.target+' BPM or mute  ('+CLK.bpm+' now)  '+Math.ceil(left)+'s';
+      hpush(ROWS-4,max(1,floor((COLS-s.length)/2)),s,on?NH(0):NH(8),1); } },
+  conga:{dur:16, can:()=>true,
+    start(e){ toast('CONGA LINE!',2); hype(10); vibes(40,'CONGA LINE',true); },
+    draw(e){ const a=(T-e.t0)/e.dur;
+      for (let i=0;i<10;i++){ const u=a*1.5-i*0.045; if (u<0||u>1) continue; const x=-9+18*u, z=3.3+0.45*sin(u*TAU*2), b=abs(sin(PI*(CLK.B+i*0.5)))*0.12;
+        sprite3(floor(CLK.B+i)&1?[' o ','/|>','/ >']:[' o ','<|\\','< \\'],x,0.55+b,z,NH(i),0.95);
+        if (i===0) text3('CONGA!',x,1.45,z,NH(floor(T*8)),1,0); } } },
+  invader:{dur:11, can:()=>true,
+    start(e){ e.x=pick([-1.6,1.6,0]); toast('STAGE INVADER!  click them to let them stay',5); },
+    pos(e){ const a=T-e.t0; if (a<2.5){ const k=sm(a/2.5); return [e.x,0.4+1.3*k,3.9-3.1*k]; } return [e.x+(e.liked?0:0.4*sin(T*3)),1.7+0.18*abs(sin(PI*CLK.B)),0.8]; },
+    draw(e){ const [x,y,z]=this.pos(e), a=T-e.t0; sprite3(floor(CLK.B)&1?['\\o/',' | ','/ \\']:[' o ','/|\\','/ \\'],x,y,z,e.liked?NH(floor(T*8)):47,1);
+      if (e.liked) text3('* LEGEND *',x,y+0.75,z,NH(floor(T*6)),1,0);
+      if (!e.liked && a>7){ const sx=e.x+5-4.6*sm((a-7)/2); sprite3([' O ','[S]','| |'],sx,1.7,0.8,45,0.9); text3('SECURITY',sx,2.55,0.8,40,0.8,0); } },
+    click(e){ if (e.liked) return; e.liked=true; vibes(75,'LET THEM DANCE',true); hype(10); confetti(30,false); },
+    end(e){ if (!e.liked) toast('security escorted them off. boo.',9); } },
+  nan:{dur:12, can:()=>true,
+    start(e){ toast('RAVE NAN IS CROWD SURFING!  click her',11); },
+    pos(e){ const a=(T-e.t0)/e.dur; return [-6+12*a,1.75+0.15*sin(T*5),4.4]; },
+    draw(e){ const [x,y,z]=this.pos(e); sprite3(e.waved?['(^o^)/','  |\\  ']:['\\(o.o)/','  /|\\  '],x,y,z,NH(11),1); text3(e.waved?'HELLO DEAR!':'GO NAN GO!',x,y+0.7,z,NH(floor(T*6)),0.95,0);
+      if (floor(T*2)!==e.pt){ e.pt=floor(T*2); const p=pick(CROWD); POPS.push({txt:pick(['GO NAN!','NAN NAN NAN','LEGEND','SHE\'S 84!']),x:p.x,y:p.h+0.7,z:p.z,age:0,life:1.6,m:NH(floor(rnd()*12))}); } },
+    click(e){ if (e.waved) return; e.waved=true; vibes(100,'NAN SAYS HI',true); trophy('nan'); confetti(50,true); sfx(whistle); } }};
+function startEvent(id){ if (EVT.cur) endEvent(); const E=EVENTS[id]; if (!E) return; const e={id,E,t0:T,dur:E.dur}; EVT.cur=e; E.start&&E.start(e); evDone(id); }
+function endEvent(){ const e=EVT.cur; if (!e) return; EVT.cur=null; e.E.end&&e.E.end(e); EVT.next=70+rnd()*50; }
+function randomEvent(){ const ok=Object.keys(EVENTS).filter(k=>EVENTS[k].can() && k!==EVT.last); const id=pick(ok.length?ok:['conga']); EVT.last=id; startEvent(id); }
+function eventTick(dt){
+  const e=EVT.cur; DARK+=(((e&&e.id==='power')?1:0)-DARK)*min(1,dt*(DARK<0.5?10:3));
+  if (e){ if ((e.E.tick&&e.E.tick(e)) || T-e.t0>e.dur) endEvent(); return; }
+  if (!started || panelOpen() || SEC!==0) return;
+  EVT.next-=dt; if (EVT.next<=0) randomEvent(); }
+function drawEvents(){ const e=EVT.cur; if (e && e.E.draw) e.E.draw.call(e.E,e); }
+/* clickable people in the world, and the noise-complaint lights */
+function eventHud(){ const e=EVT.cur; if (!e) return; if (e.E.hud && !panelOpen()) e.E.hud(e);
+  if (e.E.click && e.E.pos){ const [x,y,z]=e.E.pos(e), p=proj(x,y,z); if (!p) return; const c=Math.round(p[0]), r=Math.round(p[1]);
+    for (let dr=-1;dr<=2;dr++) BTN.push({r:r+dr,c0:c-4,c1:c+4,act:()=>e.E.click(e),label:'evt'+dr}); } }
+
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 function render(){
@@ -2440,7 +2503,7 @@ function render(){
     for (let col=0;col<COLS;col++){ const k=r*COLS+col, u=(2*(col+0.5)/COLS-1)*TANF*ASP;
       let dx=FWD[0]+RGT[0]*u+UPV[0]*v, dy=FWD[1]+RGT[1]*u+UPV[1]*v, dz=FWD[2]+RGT[2]*u+UPV[2]*v;
       const il=1/sqrt(dx*dx+dy*dy+dz*dz); dx*=il; dy*=il; dz*=il;
-      PKC[k]=-1;
+      PKC[k]=-1; GLW[k]=0;
       let t0=1e9, t1=-1;
       for (let i=0;i<3;i++){ const b=CBOX[i]; if (col<b[0]||col>b[2]||r<b[1]||r>b[3]) continue;
         const c=CRIT[i], qx=ox-c.bx, qy=oy-c.by, qz=oz-c.bz, bb=qx*dx+qy*dy+qz*dz, cc=qx*qx+qy*qy+qz*qz-c.R*c.R, disc=bb*bb-cc;
@@ -2493,6 +2556,7 @@ function compose(){
       if (h){ ch=h[0]; m=h[1]; l=h[2]; }
       else {
         if (fl>0.02){ l=l+(1-l)*fl; if (fl>0.5){ m=44; if (ch===' ') ch=(ok&&PKC[ks]<0)&&hash(k)>0.5?':':'.'; } }
+        if (DARK>0.01 && !(ok&&GLW[ks])) l*=1-0.9*DARK;
         if (spk && hash(k*3+floor(T*12))>0.993){ ch=hash(k+1)>0.5?'*':'+'; m=44; l=1; }
         if (gr && hash(k+floor(T*20))>0.8){ ch=GL[floor(hash(k*7+floor(T*20))*GL.length)]; m=HUE0+floor(hash(k*5+floor(T*9))*12); l=0.9; }
         if (wipe>=0){ const d=wipe-c-(r&3)*2; if (d>=0&&d<12){ ch=GL[floor(hash(k+floor(T*40))*GL.length)]; m=HUE0+((c>>3)%12); l=1-d/14; } }
@@ -2546,7 +2610,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand();
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent();
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
   else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;

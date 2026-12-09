@@ -18,6 +18,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 - **The band:** every critter on stage plays its own part on top of the tune, in the same key and chords: SCRAPS punk guitar, KANDI sparkle arp, VESPER crypt organ, BUBBLES dub siren, RINSE breakbeat, WELLER tambourine, GRUMBO doom guitar, LILYPAD psy bass, HAKKUH hoover, MOPEY sad guitar, GLORIA disco strings and KRAH an acid 303. Swapping the crew changes what you hear, and each critter's instrument lights up over its head when it plays. **J** turns the instruments off and on, and the help panel (**?**) has sound settings: music, critter instruments, critter voices, and a switch for each critter. All of them are saved for next time.
 - **Dance on the beat:** clicking a critter (or pressing 1 2 3) is judged against the music you hear: PERFECT!, GOOD, OFFBEAT (STYLISH) or SLOPPY. A perfect hit makes the critter hop and spin, and perfects in a row build a streak worth more each time (a double spin from 5 in a row). A beat light next to the crowd meter helps you find the one.
 - **Drops that hit:** during the build-up the lasers switch on, spin faster and close in, and the strobe speeds up until it takes over on the last beat. On the drop, four flame jets and two CO2 cannons fire at the front of the stage, confetti cannons go off from the sides, the camera punches in and the first eight kicks flash. The flames keep firing in pairs every two beats, with a second CO2 blast halfway through.
+- **Random events:** every minute or two something happens on its own (or press **Y**): a POWER CUT where only glowsticks and lighters stay lit and the music goes muffled; a NOISE COMPLAINT where you have to get the tempo down (or mute) before the cops arrive, or they cut the power; a CONGA LINE; a STAGE INVADER you can click to let them stay before security drags them off; and RAVE NAN crowd surfing (click her to say hi).
 - **The crowd:** a crowd meter at the bottom left fills with everything you do and cools off over time. Fill it for **PEAK TIME** (16 seconds of double points, confetti and a crowd surfer); let it drain and the crowd yawns, checks their phones and drifts away. Every so often someone shouts a request ("MORE FOG!", "WE WANT THE DUCK", "TAKE US TO THE BEACH!", "PLAY SOMETHING SAD") with a hint and a timer: do it for a bonus, ignore it and get booed. The crowd only runs while scoring is on, and sits at a calm middle during the tour or with the controls hidden.
 - **The party:** a panel for the Baseck / Xanopticon night at Collapse.
 
@@ -35,6 +36,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 | `T` | Camera tour: loop, then once, then off |
 | `Shift+T` | Camera tour, one time through |
 | `P` | Send a flyby |
+| `Y` | A random event right now |
 | `J` | Critter instruments on or off |
 | `A` | Trophy cabinet and score |
 | `Shift+A` | Turn scoring on or off |
