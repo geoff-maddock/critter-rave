@@ -12,6 +12,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 - **Flybys:** clickable things that cross the screen, each with its own effect.
 - **Secret songs:** each tempo hides two extra songs, unlocked with special moves. The **?** help panel has the hints.
 - **Colour palettes:** **K** cycles through 14.
+- **Camera tour:** **T** sends the camera on a sweep through the scene, zooming in on each critter, the LED wall, the speakers, the lasers and the crowd. It can loop or run once.
 - **The party:** a panel for the Baseck / Xanopticon night at Collapse.
 
 ## Keys
@@ -24,6 +25,8 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 | `B` | Back to base |
 | `K` / `Shift+K` | Next or previous colour palette |
 | `N` | Next unlocked song |
+| `T` | Camera tour: loop, then once, then off |
+| `Shift+T` | Camera tour, one time through |
 | `P` | Send a flyby |
 | `Esc` | Close panels |
 
