@@ -301,7 +301,7 @@ function bandStep(t,st,bar,C){ if (!BAND.on) return;
   for (let i=0;i<SLOT.length;i++){ const nm=ROSTER[SLOT[i]].name, p=BANDPARTS[nm]; if (!p || CMUTE[nm]) continue;
     let hit=false; try { hit=p[1](t,st,bar,C); } catch(e){}
     if (hit){ const H=BAND.hits[i]; H.push(t); if (H.length>8) H.shift(); }
-    if (st===0 && !BAND.heard[nm]){ BAND.heard[nm]=1; if (Object.keys(BAND.heard).length>=ROSTER.length && typeof trophy==='function') trophy('band'); } } }
+    if (st===0 && !BAND.heard[nm]){ BAND.heard[nm]=1; if (ROSTER.slice(0,12).every(R=>BAND.heard[R.name]) && typeof trophy==='function') trophy('band'); } } }
 /* true for a moment whenever that slot's instrument sounds */
 function bandLit(i){ if (!AC || !audioOn) return false; const now=AC.currentTime; return BAND.hits[i].some(x=>x<=now && now-x<0.12); }
 const VOICE={on:true}, CMUTE={};
@@ -1222,8 +1222,8 @@ function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
   SLOT[i]=ri; CRIT[i]=spawn(ri,i); poof(i); if (BAND.on && instOf(ROSTER[ri].name)) toast(ROSTER[ri].name+' JOINS ON '+instOf(ROSTER[ri].name).toUpperCase(),ROSTER[ri].tagHue); }
-function cycleSlot(i){ let ri=SLOT[i]; do ri=(ri+1)%ROSTER.length; while (SLOT.includes(ri)); setSlot(i,ri); }
-function shuffleCrew(){ const p=ROSTER.map((_,i)=>i).sort(()=>rnd()-0.5); for (let i=0;i<3;i++){ SLOT[i]=p[i]; CRIT[i]=spawn(p[i],i); poof(i); } vibeShuffle(); }
+function cycleSlot(i){ let ri=SLOT[i]; do ri=(ri+1)%ROSTER.length; while (SLOT.includes(ri)||!isOpen(ri)); setSlot(i,ri); }
+function shuffleCrew(){ const p=openIdx().sort(()=>rnd()-0.5); for (let i=0;i<3;i++){ SLOT[i]=p[i]; CRIT[i]=spawn(p[i],i); poof(i); } vibeShuffle(); }
 function poof(i){ const c=CRIT[i], R=ROSTER[c.ri]; sfx(whoosh); fogBurst=max(fogBurst,0.45); c.lastTouch=T;
   for (let k=0;k<36;k++){ const a=rnd()*TAU; PARTS.push({x:c.x0+cos(a)*0.4,y:0.3+rnd()*2.8,z:sin(a)*0.4,vx:cos(a)*(2+rnd()*3),vy:rnd()*2,vz:sin(a)*(1+rnd()*2),age:0,life:1.2,ch:pick(['*','+','.','o']),m:HUE0+R.tagHue,kind:0,g:1,seed:rnd()*9}); }
   POPS.push({txt:'ENTER '+R.name+' the '+R.animal+' ('+R.scene.toLowerCase()+')',x:c.x0,y:3.7,z:0.3,age:0,life:2.6,m:HUE0+R.tagHue}); }
@@ -2014,14 +2014,15 @@ const HUD=[]; const BTN=[]; let hoverBtn=null;
 const hpush=(r,c,s,m,l)=>HUD.push([r,c,s,m,l]);
 function addBtn(r,c,label,act){ const hot=hoverBtn&&hoverBtn.label===label; hpush(r,c,label,hot?42:41,hot?1:0.85); BTN.push({r,c0:c,c1:c+label.length-1,act,label}); return c+label.length+1; }
 function crewPanel(B){
-  const two=ROWS>=36+(ROSTER.length-12)*2, W=min(COLS-2,110), H=6+ROSTER.length*(two?2:1)+(DND.on?0:1);
+  const vis=openIdx(), locked=DND.on?MONSTERS.filter(m=>!DND.got.has(m.name)):[];
+  const two=ROWS>=36+(vis.length-12)*2+locked.length, W=min(COLS-2,110), H=6+vis.length*(two?2:1)+locked.length+(DND.on?0:1);
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
-  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' THE CREW: '+ROSTER.length+' rave critters, 3 on stage ',HUE0+((floor(B)+6)%12),1);
+  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' THE CREW: '+vis.length+' rave critters, 3 on stage ',HUE0+((floor(B)+6)%12),1);
   hpush(r0+1,c0,blank,bh,1); hpush(r0+1,c0+3,'click [1] [2] [3] to send a critter to that spot (left, middle, right)'.slice(0,W-6),40,0.75);
   let r=r0+2;
-  ROSTER.forEach((R,ri)=>{ const on=SLOT.indexOf(ri);
+  vis.forEach(ri=>{ const R=ROSTER[ri], on=SLOT.indexOf(ri);
     hpush(r,c0,blank,bh,1);
     hpush(r,c0+2,(on>=0?'> ':'  ')+R.name.padEnd(9)+R.animal.padEnd(16)+(R.scene+'  ').padEnd(16)+'plays: '+instOf(R.name),on>=0?HUE0+R.tagHue:47,on>=0?1:0.85);
     let bc=c0+W-15;
@@ -2030,7 +2031,9 @@ function crewPanel(B){
     r++;
     if (two){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('     '+R.moves.map(m=>m[0].toLowerCase()).join(' / ')+'  -  '+R.blurb).slice(0,W-5),40,0.55); r++; }
   });
-  if (!DND.on){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             x12  a portal to the dungeon opens on a 20: click the d20 when it rolls past (each miss gives +1)').slice(0,W-5),40,0.6); r++; }
+  locked.forEach(m=>{ const t=TROPHIES.find(x=>x[0]===m.unlock)||['','?','',''];
+    hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             locked: earn '+t[1]+' ('+t[3]+')').slice(0,W-5),40,0.6); r++; });
+  if (!DND.on){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             x12  dungeon monsters: a portal opens on a 20: click the d20 when it rolls past (each miss gives +1)').slice(0,W-5),40,0.6); r++; }
   hpush(r,c0,blank,bh,1); r++;
   hpush(r,c0,blank,bh,1);
   const sh='[ SHUFFLE THE CREW ]', hotS=hoverBtn&&hoverBtn.label===sh; hpush(r,c0+3,sh,hotS?42:41,1); BTN.push({r,c0:c0+3,c1:c0+3+sh.length-1,act:shuffleCrew,label:sh});
@@ -2076,6 +2079,8 @@ const CTLGROUPS=()=>[
   [['L','lasers',()=>lasersOn=!lasersOn,lasersOn],['F','fog',doFog,fogOn],['S','strobe',()=>strobeOn=!strobeOn,strobeOn],['M','sound',()=>{ startAudio(); toggleMute(); },!muted],['J','instruments',toggleBand,BAND.on]],
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
+/* the version you are looking at: bump with every release (build = commit count) */
+const APP_VERSION='v1.26', APP_DATE='2026-12-09';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2090,11 +2095,12 @@ const HELPCOLS=[
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
   const cw=54, two=COLS>=cw*2+8, cols=two?HELPCOLS:[HELPCOLS[0].concat([['']],HELPCOLS[1])];
-  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+12+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
+  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+12+Math.ceil(openIdx().length/max(1,floor((W-6)/22)));
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
   hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' ALL THE CONTROLS ',HUE0+((floor(B)+6)%12),1);
+  { const vs=' critter.rave '+APP_VERSION+' ('+APP_DATE+') '; if (W>vs.length+24) hpush(r0,c0+W-3-vs.length,vs,40,0.8); }
   for (let i=1;i<H-1;i++) hpush(r0+i,c0,blank,bh,1);
   cols.forEach((col,ci)=>{ const x=c0+3+ci*(cw+1);
     col.forEach((ln,j)=>{ const r=r0+2+j; if (ln.length===1){ if (ln[0]) hpush(r,x,ln[0],HUE0+((ci*4+j+floor(B/2))%12),1); return; }
@@ -2117,7 +2123,7 @@ function soundSettings(x,r,w,B){
   c+=hswitch(r,c,'critter instruments (J)',BAND.on,toggleBand,'snd:band');
   c+=hswitch(r,c,'critter voices',VOICE.on,toggleVoices,'snd:voice');
   r++; hpush(r,x,'each critter (instrument + voice):',40,0.7); r++;
-  const per=max(1,floor(w/22)); ROSTER.forEach((R,i)=>{ const cc=x+(i%per)*22, rr=r+floor(i/per);
+  const per=max(1,floor(w/22)); openIdx().forEach((i,j)=>{ const R=ROSTER[i], cc=x+(j%per)*22, rr=r+floor(j/per);
     hswitch(rr,cc,(SLOT.includes(i)?'>':' ')+R.name,!CMUTE[R.name],()=>toggleCritterSound(R.name),'snd:'+R.name,R.tagHue); }); }
 function hudText(){
   HUD.length=0; BTN.length=0; const B=CLK.B;
@@ -2286,7 +2292,7 @@ const PROG={moves10:()=>[nk(VIBE.moves),10], moves25:()=>[nk(VIBE.moves),25], sh
   crews20:()=>[nk(VIBE.crews),20], duck3:()=>[VIBE.ducks,3], flyall:()=>[Object.keys(FLYPTS).filter(k=>VIBE.flys[k]).length,nk(FLYPTS)],
   place3:()=>[nk(VIBE.places),3], placeall:()=>[nk(VIBE.places),SETTINGS.length-1], sceneall:()=>[nk(VIBE.scenes),SCENES.length],
   sticks50:()=>[VIBE.sticks,50], rainbow:()=>[PALETTES.filter((_,i)=>VIBE.pals[i]).length,PALETTES.length], song5:()=>[max(0,songsFound()-ERAS.length),5],
-  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[nk(BAND.heard),ROSTER.length], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10], sync5:()=>[SYNC.total,5]};
+  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[ROSTER.slice(0,12).filter(R=>BAND.heard[R.name]).length,12], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10], sync5:()=>[SYNC.total,5]};
 function checkCollections(){ if (!VIBE.on) return; for (const id in PROG){ if (VIBE.got[id] || id==='sloppy10') continue; const [a,b]=PROG[id](); if (a>=b) trophy(id); } }
 function vibeInput(){ VIBE.inputT=T; VIBE.idled=false; }
 /* score line, bottom right, with the points popping up above it */
@@ -2354,7 +2360,7 @@ function reqList(){
   const pf0=c.perfect; L.push(['DANCE ON THE BEAT!!','click a critter right on the beat',()=>c.perfect>=pf0+3,25]);
   const sh0=c.shuffle; L.push(['SURPRISE ME','X',()=>c.shuffle>sh0]);
   const p0=PALSEL; L.push(['IT\'S TOO BEIGE IN HERE','K',()=>PALSEL!==p0]);
-  const want=pick(ROSTER.map(r=>r.name).filter(n=>!on(n)));
+  const want=pick(ROSTER.filter((r,i)=>isOpen(i)).map(r=>r.name).filter(n=>!on(n)));
   L.push(['WE WANT '+want+'!','shift+click a critter',()=>on(want),25]);
   const boo=pick(names);
   L.push([pick([boo+' STOLE MY DRINK, GET THEM OFF',boo+' STOOD ON MY TAIL. BOOOO',boo+' OWES ME A FIVER']),'shift+click '+boo,()=>!on(boo)]);
@@ -2575,7 +2581,7 @@ function raveCode(){ const sc=SCENE?SCENES.indexOf(SCENE):-1, fx=(lasersOn?1:0)|
 function raveUrl(){ return location.href.split('#')[0]+'#'+raveCode(); }
 function parseRave(h){ const m=/rave=v1\.([x0-9]+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)/.exec(h||''); if (!m) return null;
   const n=m.slice(1).map(v=>v==='x'?-1:+v), [sc,c0,c1,c2,pl,pa,bpm,fx]=n, crew=[c0,c1,c2];
-  if (sc>=SCENES.length || crew.some(c=>c>=ROSTER.length) || new Set(crew).size<3 || pl>=SETTINGS.length || pa>=PALETTES.length) return null;
+  if (sc>=SCENES.length || crew.some(c=>c>=ROSTER.length||!isOpen(c)) || new Set(crew).size<3 || pl>=SETTINGS.length || pa>=PALETTES.length) return null;
   return {sc,crew,pl,pa,bpm:clamp(bpm,80,250),fx}; }
 /* quietly put the rave into that state: no airhorns, no toasts per critter */
 function applyRave(st,quiet){ if (!st) return false;
@@ -2618,7 +2624,7 @@ function saverTick(){
   if (!SAVER.on){ if (T-SAVER.lastT>SAVER.after && !panelOpen()) startSaver(); return; }
   if (!TOUR.mode){ TOUR.mode=1; TOUR.i=-1; nextShot(); }
   if (T>SAVER.nextScene){ SAVER.nextScene=T+28+rnd()*10; saverScene(); }
-  if (T>SAVER.nextCrew){ SAVER.nextCrew=T+40+rnd()*20; const k=floor(rnd()*3); let ri; do ri=floor(rnd()*ROSTER.length); while (SLOT.includes(ri)); setSlot(k,ri); }
+  if (T>SAVER.nextCrew){ SAVER.nextCrew=T+40+rnd()*20; const k=floor(rnd()*3); let ri; do ri=floor(rnd()*ROSTER.length); while (SLOT.includes(ri)||!isOpen(ri)); setSlot(k,ri); }
   if (T>SAVER.nextFly){ SAVER.nextFly=T+12+rnd()*10; spawnFly(); } }
 
 /* ======================================================================
@@ -2965,7 +2971,12 @@ function dawnSky(dx,dy,dz,az,el,su){ const d=dx*SUNDIR[0]+dy*SUNDIR[1]+dz*SUNDIR
      CHESTER the mimic        MASKED DJ   nobody knows who is in the box
    (owlbear, gelatinous cube and mimic are from the open D&D rules, the SRD)
    ====================================================================== */
-const DND={on:false,mod:0,base:ROSTER.length};
+const DND={on:false,mod:0,base:ROSTER.length,got:new Set()};
+try { (localStorage.getItem('critterRaveDnDGot')||'').split(',').filter(Boolean).forEach(n=>DND.got.add(n)); } catch(e){}
+function dndSave(){ try { localStorage.setItem('critterRaveDnDGot',[...DND.got].join(',')); } catch(e){} }
+/* the 12 base critters are always open; a dungeon monster only once it has been unlocked */
+function isOpen(ri){ return ri<DND.base || (!!ROSTER[ri] && DND.got.has(ROSTER[ri].name)); }
+function openIdx(){ return ROSTER.map((_,i)=>i).filter(isOpen); }
 try { DND.on=localStorage.getItem('critterRaveDnD')==='1'; DND.mod=+(localStorage.getItem('critterRaveDnDMod')||0); } catch(e){}
 /* voices */
 function hoot(){ const t=AC.currentTime; [0,0.3].forEach((dl,i)=>{ const o=osc('sine',i?520:440,t+dl,0.32,vca(t+dl,0.2,0.03,0.26)); o.frequency.exponentialRampToValueAtTime(i?420:370,t+dl+0.26); }); }
@@ -3068,7 +3079,7 @@ Object.assign(BANDPARTS,{
   BRAMBLE:['lute',(t,st,bar,C)=>{ if (st%2) return; const ns=[C.ch[0],C.ch[1],C.ch[2],C.ch[1]]; pluck(t,C.K+12+ns[(st/2)%4]+((bar&1)&&st>=8?12:0),C.s16*1.5,0.05); return true; }],
   GLOOP:['liquid keys',(t,st,bar,C)=>{ if (st!==2 && st!==10) return; C.ch.forEach(n=>pluck(t,C.K+12+n,C.s16*3,0.022)); return true; }],
   CHESTER:['treasure bells',(t,st,bar,C)=>{ if (st%4!==2) return; lead(t,C.K+36+C.ch[(st>>2)%3],C.s16*0.6,0.03,0.125,true); return true; }]});
-function dndAdd(){ if (ROSTER.length>DND.base) return; MONSTERS.forEach(m=>ROSTER.push(m)); SCENES.push(DUNGEON); }
+function dndAdd(){ if (ROSTER.length===DND.base) MONSTERS.forEach(m=>ROSTER.push(m)); if (DND.on && !SCENES.includes(DUNGEON)) SCENES.push(DUNGEON); }
 /* the d20 */
 FLYTYPES.push({id:'d20',hue:2,path:'bounce',cap:'roll me',art:['   /\\   ','  /20\\  ',' /____\\ '],hit(){ rollD20(); }});
 const D20=()=>FLYTYPES.find(t=>t.id==='d20');
@@ -3086,11 +3097,18 @@ function rollD20(){ const r=1+floor(rnd()*20), tot=r+DND.mod; sfx(diceFx);
   else { big('d20: '+r,47); vibes(r*3,'ROLLED A '+r,true); } }
 function dndUnlock(){ if (DND.on) return; DND.on=true; try { localStorage.setItem('critterRaveDnD','1'); } catch(e){}
   dndAdd(); vibes(500,'NATURAL 20: THE DUNGEON OPENS',true); trophy('dnd'); if (!DND.mod) trophy('nat20');
-  toast('A PORTAL TO THE DUNGEON OPENS!  12 dungeon monsters join the crew: open the crew panel (C) or try the DUNGEON CRAWL scene',2);
+  toast('A PORTAL TO THE DUNGEON OPENS!  the monsters come out one at a time as you earn achievements: the crew panel (C) says what each one needs',2);
   sfx(airhorn); confetti(200,true); fogBurst=max(fogBurst,1); wipeT=T;
-  for (let k=0;k<3;k++) setTimeout(()=>setSlot(k,DND.base+k),400+k*500); }
+  if (!DND.got.has(MONSTERS[0].name)) setTimeout(()=>dndGive([MONSTERS[0]]),2500); }
+/* a monster (or several) comes out of the dungeon and steps on stage */
+function dndGive(list){ list.forEach(m=>DND.got.add(m.name)); dndSave();
+  const t=list.length>3?list.length+' dungeon monsters crawl':list.map(m=>m.name+' the '+m.animal).join(', ')+(list.length>1?' crawl':' crawls');
+  setTimeout(()=>toast(t+' out of the dungeon and join'+(list.length>1?'':'s')+' the crew!',list[0].tagHue),1200);
+  sfx(list[0].sfx); confetti(60,true); list.slice(0,3).forEach((m,j)=>setTimeout(()=>setSlot([1,0,2][j],ROSTER.indexOf(m)),500+j*400)); }
 /* all three on stage */
-function dndTick(){ if (!DND.on || SAVER.on) return; if (SLOT.every(ri=>ri>=DND.base)) trophy('party3');
+function dndTick(){ if (!DND.on || SAVER.on) return;
+  const fresh=MONSTERS.filter(m=>m.unlock && !DND.got.has(m.name) && VIBE.got[m.unlock]); if (fresh.length) dndGive(fresh);
+  if (SLOT.every(ri=>ri>=DND.base)) trophy('party3');
   let add=false; SLOT.forEach(ri=>{ if (ri>=DND.base && !DNDSEEN.has(ROSTER[ri].name)){ DNDSEEN.add(ROSTER[ri].name); add=true; } });
   if (add){ try { localStorage.setItem('critterRaveDnDSeen',[...DNDSEEN].join(',')); } catch(e){} if (DNDSEEN.size>=MONSTERS.length) trophy('bestiary'); } }
 /* the hat: a bard's feathered cap */
@@ -3295,10 +3313,31 @@ Object.assign(BANDPARTS,{
 /* DUNGEON CRAWL brings a different party of three each time you pick it */
 const PARTIES=[['THE TAVERN',[0,1,2]],['THE DRAGON\'S LAIR',[3,4,7]],['THE CRYPT',[5,6,11]],['THE LABYRINTH',[8,9,10]]];
 DND.party=-1;
-DUNGEON.party=()=>{ DND.party=(DND.party+1)%PARTIES.length; const P=PARTIES[DND.party]; DUNGEON.crew=P[1].map(k=>DND.base+k);
-  setTimeout(()=>toast('DUNGEON CRAWL: '+P[0]+'  ('+P[1].map(k=>MONSTERS[k].name).join(', ')+')  (come back to this scene for the next party)',1),300); };
+DUNGEON.party=()=>{ const ok=PARTIES.filter(P=>P[1].every(k=>DND.got.has(MONSTERS[k].name)));
+  if (ok.length){ DND.party=(DND.party+1)%ok.length; const P=ok[DND.party]; DUNGEON.crew=P[1].map(k=>DND.base+k);
+    setTimeout(()=>toast('DUNGEON CRAWL: '+P[0]+'  ('+P[1].map(k=>MONSTERS[k].name).join(', ')+')'+(ok.length>1?'  (come back to this scene for the next party)':''),1),300); return; }
+  const crew=MONSTERS.map((m,k)=>k).filter(k=>DND.got.has(MONSTERS[k].name)).map(k=>DND.base+k);
+  for (let i=0;crew.length<3;i++) if (!crew.includes(i)) crew.push(i); DUNGEON.crew=crew.slice(0,3);
+  setTimeout(()=>toast('DUNGEON CRAWL: whoever has crawled out so far. unlock more monsters for a full party',1),300); };
 const DNDSEEN=new Set(); try { (localStorage.getItem('critterRaveDnDSeen')||'').split(',').filter(Boolean).forEach(n=>DNDSEEN.add(n)); } catch(e){}
-if (DND.on) dndAdd();
+/* each monster comes out when you earn its achievement (once the portal is open) */
+const UNLOCKS={BRAMBLE:'dnd',GLOOP:'litter',CHESTER:'song1',SNIK:'duck3',EMBER:'dropfast',MORT:'dead',VELVET:'night1',GRIZ:'sticks50',BRONK:'battlewin',GORGIA:'sync5',OAKLEY:'bpm80',FLICKER:'overload'};
+MONSTERS.forEach(m=>m.unlock=UNLOCKS[m.name]);
+dndAdd();
+/* secret admin keys: ctrl+alt+shift+U unlocks every monster, +N the next one, +L locks the dungeon again */
+function dndAdmin(a){ startAudio();
+  if (a==='lock'){ DND.on=false; DND.mod=0; DND.got.clear(); DNDSEEN.clear(); dndSave();
+    try { ['critterRaveDnD','critterRaveDnDMod','critterRaveDnDSeen'].forEach(k=>localStorage.removeItem(k)); } catch(e){}
+    if (SCENE===DUNGEON) baseScene(); const i=SCENES.indexOf(DUNGEON); if (i>=0) SCENES.splice(i,1);
+    SLOT.forEach((ri,k)=>{ if (ri>=DND.base){ let n=0; while (SLOT.includes(n)) n++; setSlot(k,n); } });
+    toast('ADMIN: dungeon locked. a 20 on the d20 opens it again (monsters whose achievements you already have come straight back)',0); return; }
+  if (!DND.on){ DND.on=true; try { localStorage.setItem('critterRaveDnD','1'); } catch(e){} dndAdd(); }
+  const left=MONSTERS.filter(m=>!DND.got.has(m.name));
+  if (!left.length){ toast('ADMIN: every dungeon monster is already unlocked',2); return; }
+  dndGive(a==='all'?left:[left[0]]); }
+addEventListener('keydown',e=>{ if (!(e.ctrlKey&&e.altKey&&e.shiftKey)) return; const k=e.code;
+  if (k==='KeyU') dndAdmin('all'); else if (k==='KeyN') dndAdmin('next'); else if (k==='KeyL') dndAdmin('lock'); else return;
+  e.preventDefault(); e.stopImmediatePropagation(); },true);
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
