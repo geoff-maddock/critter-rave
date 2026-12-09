@@ -297,14 +297,20 @@ const BANDPARTS={
     const n=C.K-12+C.sc[(C.deg+floor(hash(st*13+1)*5))%8]+(hash(st*5+2)<0.25?12:0); acid(t,n,C.s16*0.85,0.045,hash(st*3+9)<0.3); return true; }]};
 const instOf=name=>(BANDPARTS[name]||['',null])[0];
 function bandStep(t,st,bar,C){ if (!BAND.on) return;
-  for (let i=0;i<SLOT.length;i++){ const nm=ROSTER[SLOT[i]].name, p=BANDPARTS[nm]; if (!p) continue;
+  for (let i=0;i<SLOT.length;i++){ const nm=ROSTER[SLOT[i]].name, p=BANDPARTS[nm]; if (!p || CMUTE[nm]) continue;
     let hit=false; try { hit=p[1](t,st,bar,C); } catch(e){}
     if (hit){ const H=BAND.hits[i]; H.push(t); if (H.length>8) H.shift(); }
     if (st===0 && !BAND.heard[nm]){ BAND.heard[nm]=1; if (Object.keys(BAND.heard).length>=ROSTER.length && typeof trophy==='function') trophy('band'); } } }
 /* true for a moment whenever that slot's instrument sounds */
 function bandLit(i){ if (!AC || !audioOn) return false; const now=AC.currentTime; return BAND.hits[i].some(x=>x<=now && now-x<0.12); }
+const VOICE={on:true}, CMUTE={};
+try { if (localStorage.getItem('critterRaveVoices')==='off') VOICE.on=false; Object.assign(CMUTE,JSON.parse(localStorage.getItem('critterRaveMute')||'{}')); } catch(e){}
+function saveSound(){ try { localStorage.setItem('critterRaveVoices',VOICE.on?'on':'off'); localStorage.setItem('critterRaveMute',JSON.stringify(CMUTE)); } catch(e){} }
+function toggleVoices(){ VOICE.on=!VOICE.on; saveSound(); toast(VOICE.on?'CRITTER VOICES ON':'CRITTER VOICES OFF: SILENT BUT STILL DANCING',VOICE.on?3:9); }
+function toggleCritterSound(nm){ if (CMUTE[nm]) delete CMUTE[nm]; else CMUTE[nm]=1; saveSound();
+  toast(CMUTE[nm]?nm+' IS MUTED (STILL DANCING)':nm+' IS BACK: '+instOf(nm).toUpperCase(),CMUTE[nm]?9:3); }
 function toggleBand(){ BAND.on=!BAND.on; try { localStorage.setItem('critterRaveBand',BAND.on?'on':'off'); } catch(e){}
-  toast(BAND.on?'THE BAND IS BACK: '+SLOT.map(ri=>ROSTER[ri].name+' ('+instOf(ROSTER[ri].name)+')').join(', '):'BAND OFF: JUST THE TUNE',BAND.on?3:9); }
+  toast(BAND.on?'THE BAND IS BACK: '+SLOT.map(ri=>ROSTER[ri].name+' ('+instOf(ROSTER[ri].name)+')').join(', '):'CRITTER INSTRUMENTS OFF: JUST THE TUNE',BAND.on?3:9); }
 
 
 /* ---------------- SDF primitives ---------------- */
@@ -1221,7 +1227,7 @@ function shout(c){
   const R=ROSTER[c.ri], h=headWorld(c,0.9);
   if (c.kind==='punk') c.mohawkHue=(c.mohawkHue+3+floor(rnd()*3))%12;
   const col=HUE0+(c.kind==='punk'?c.mohawkHue:R.popHue);
-  sfx(R.sfx);
+  if (VOICE.on && !CMUTE[R.name]) sfx(R.sfx);
   POPS.push({txt:rnd()<0.65?pick(R.lines):pick(ERA.say)+'!',x:h[0],y:h[1],z:h[2],age:0,life:1.8,m:col});
   if (c.kind==='raver'){
     for (let i=0;i<8;i++) PARTS.push({x:h[0]+(rnd()-0.5)*1.5,y:h[1]-0.6,z:h[2],vx:(rnd()-0.5)*0.6,vy:0.6+rnd()*0.8,vz:0,age:0,life:2.2+rnd(),txt:'<3',m:HUE0+pick([10,11,0,9]),kind:2,g:0,seed:rnd()*9}); }
@@ -1980,6 +1986,7 @@ function drawOverlays(){
   drawReqBubble();
   /* name tags and pops */
   CRIT.forEach((c,ci)=>{ if (!BAND.on || !instOf(c.name)) return; const h=headWorld(c,(c.tagDy||1.1)+0.3), lit=bandLit(ci);
+    if (CMUTE[c.name]){ text3('x '+instOf(c.name)+' (muted)',h[0],h[1],h[2],40,0.5,0); return; }
     text3((lit?'~ ':'  ')+instOf(c.name)+(lit?' ~':'  '),h[0],h[1],h[2],lit?NH(c.tagHue+floor(T*6)):40,lit?1:0.6,0); });
   for (const c of CRIT){ const h=headWorld(c,c.tagDy||1.1);
     text3(c.name+' ['+movesOf(c)[c.mi][0]+']',h[0],h[1],h[2],HUE0+c.tagHue,0.95,0); }
@@ -2049,7 +2056,7 @@ function ctl(r,c,key,txt,act,on){ const id='ctl:'+key+txt, hot=hoverBtn&&hoverBt
 const ctlW=(key,txt,on)=>key.length+1+txt.length+(on!==undefined?3:2);
 const CTLGROUPS=()=>[
   [['E','party',toggleEvent],['C','crew',toggleCrew],['SPACE','drop',triggerDrop]],
-  [['L','lasers',()=>lasersOn=!lasersOn,lasersOn],['F','fog',doFog,fogOn],['S','strobe',()=>strobeOn=!strobeOn,strobeOn],['M','sound',()=>{ startAudio(); toggleMute(); },!muted],['J','band',toggleBand,BAND.on]],
+  [['L','lasers',()=>lasersOn=!lasersOn,lasersOn],['F','fog',doFog,fogOn],['S','strobe',()=>strobeOn=!strobeOn,strobeOn],['M','sound',()=>{ startAudio(); toggleMute(); },!muted],['J','instruments',toggleBand,BAND.on]],
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['?','help',toggleHelp],['H','hide',toggleHud]]];
 const HELPCOLS=[
@@ -2057,7 +2064,7 @@ const HELPCOLS=[
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],[''],
   ['SCENES & CREW'],['click a scene','music, crew, colours, lights'],['V / shift+V','next / previous scene'],['G / shift+G','change the place around the stage'],['B','back to the base scene'],['C','crew panel'],['X','shuffle the crew'],
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
- [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','the band: each critter plays its own part'],[''],
+ [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['R','replay the intro'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
@@ -2065,7 +2072,7 @@ const HELPCOLS=[
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
   const cw=54, two=COLS>=cw*2+8, cols=two?HELPCOLS:[HELPCOLS[0].concat([['']],HELPCOLS[1])];
-  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+5;
+  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+9+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2074,9 +2081,22 @@ function helpPanel(B){
   cols.forEach((col,ci)=>{ const x=c0+3+ci*(cw+1);
     col.forEach((ln,j)=>{ const r=r0+2+j; if (ln.length===1){ if (ln[0]) hpush(r,x,ln[0],HUE0+((ci*4+j+floor(B/2))%12),1); return; }
       if (ln[0]) hpush(r,x,ln[0],41,1); hpush(r,x+22,ln[1].slice(0,cw-23),47,0.85); }); });
+  soundSettings(c0+3,r0+3+nL,W-6,B);
   hpush(r0+H-1,c0,edge,bh,1);
   const cl=' [?] or click here to close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:toggleHelp,label:cl}); hpush(r0+H-1,c0+W-3-cl.length,cl,HUE0+((floor(B)+6)%12),1);
 }
+/* SOUND SETTINGS, inside the help panel: click any switch */
+function hswitch(r,c,lab,on,act,id,hue){ const t=(on?'[x] ':'[ ] ')+lab, hot=hoverBtn&&hoverBtn.label===id;
+  hpush(r,c,t,hot?42:on?(hue===undefined?47:NH(hue)):40,hot||on?1:0.55); BTN.push({r,c0:c,c1:c+t.length-1,act,label:id}); return t.length+3; }
+function soundSettings(x,r,w,B){
+  hpush(r,x,'SOUND SETTINGS',HUE0+(floor(B/2)%12),1); hpush(r,x+16,'click to switch, saved for next time',40,0.6);
+  let c=x; r++;
+  c+=hswitch(r,c,'music (M)',!muted,()=>{ startAudio(); toggleMute(); },'snd:music');
+  c+=hswitch(r,c,'critter instruments (J)',BAND.on,toggleBand,'snd:band');
+  c+=hswitch(r,c,'critter voices',VOICE.on,toggleVoices,'snd:voice');
+  r++; hpush(r,x,'each critter (instrument + voice):',40,0.7); r++;
+  const per=max(1,floor(w/22)); ROSTER.forEach((R,i)=>{ const cc=x+(i%per)*22, rr=r+floor(i/per);
+    hswitch(rr,cc,(SLOT.includes(i)?'>':' ')+R.name,!CMUTE[R.name],()=>toggleCritterSound(R.name),'snd:'+R.name,R.tagHue); }); }
 function hudText(){
   HUD.length=0; BTN.length=0; const B=CLK.B;
   let R2=0;
