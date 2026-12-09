@@ -1191,7 +1191,8 @@ function updateChars(dt){
       else { roll=PI+0.13*c.swingAmp*sin(PI*b/2); px=c.x0-1.52*sin(roll); py=6.1+1.52*cos(roll); } }
     else if (c.lie>0){ const k=sm(c.lie); roll=PI/2*k; py=mix(1.6,0.55,k); }
     const hk=b-(c.hopB===undefined?-9:c.hopB); if (hk>=0 && hk<1){ py+=0.55*sin(PI*hk)*(c.hopBig?1.4:1); yaw+=TAU*sm(hk)*(c.hopBig?2:1); }
-    c.yaw=yaw; c.roll=roll; c.px=px; c.py=py; c.pz=0; c.cy=cos(yaw); c.sy=sin(yaw); c.cr=cos(roll); c.sr=sin(roll);
+    let pz=0; const ov=critPlace(c,px,py,roll); if (ov){ px=ov[0]; py=ov[1]; pz=ov[2]; roll=ov[3]; }
+    c.yaw=yaw; c.roll=roll; c.px=px; c.py=py; c.pz=pz; c.cy=cos(yaw); c.sy=sin(yaw); c.cr=cos(roll); c.sr=sin(roll);
     buildBody(c,s,b);
     toWorld(c,setv3(TMP2,s[S_HX],1.8+s[S_RY],0),TMP); c.bx=TMP[0]; c.by=TMP[1]; c.bz=TMP[2];
     c.hue = SEC===2 ? (c.tagHue+floor(b)*5)%12 : c.kind==='goth' ? [9,11,0,8][bar&3] : (c.tagHue+2*bar)%12;
@@ -1985,6 +1986,7 @@ function drawOverlays(){
   for (const p of CROWD){ const vis=clamp((thr-p.ph)*12,0,1); if (vis<=0) continue;
     const bob=(PK?0.5:SEC===2?0.32:HE<20?0.04:HE>70?0.22:0.15)*abs(sin(PI*(B+p.ph*0.25)));
     let ty=p.type; if (PK||SEC===2||(SEC===1&&buildK>0.6)||(HE>70&&p.ph<0.5&&(floor(B)&1))) ty=0; else if (HE<20) ty=3; else if (p.type===3 && (floor(B+p.ph*4)&1)) ty=0;
+    { const dx=diveX(); if (dx!==null && abs(p.x-dx)<2.2) ty=0; }
     sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8*vis);
     if ((p.phone||(HE<20&&p.ph<0.5)) && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
   if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
@@ -2066,7 +2068,7 @@ const CTLGROUPS=()=>[
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
-  ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],[''],
+  ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
   ['SCENES & CREW'],['click a scene','music, crew, colours, lights'],['V / shift+V','next / previous scene'],['G / shift+G','change the place around the stage'],['B','back to the base scene'],['C','crew panel'],['X','shuffle the crew'],
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
@@ -2201,7 +2203,8 @@ const TROPHIES=[
   ['beat1','ON THE ONE',30,'click a critter right on the beat'], ['streak5','METRONOME',150,'5 perfect beats in a row'],
   ['streak10','HUMAN DRUM MACHINE',400,'10 perfect beats in a row'], ['sloppy10','TWO LEFT FEET',-10,'miss the beat 10 times'],
   ['event1','WHAT JUST HAPPENED',30,'see a random event (Y)'], ['events5','EXPECT THE UNEXPECTED',250,'see all 5 random events'],
-  ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs'], ['share','INFLUENCER',25,'share a link to your rave (U)']];
+  ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs'], ['share','INFLUENCER',25,'share a link to your rave (U)'],
+  ['swap','MUSICAL CHAIRS',20,'drag a critter onto another spot'], ['stagedive','STAGE DIVER',75,'fling a critter into the crowd']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2601,6 +2604,46 @@ function saverTick(){
   if (T>SAVER.nextCrew){ SAVER.nextCrew=T+40+rnd()*20; const k=floor(rnd()*3); let ri; do ri=floor(rnd()*ROSTER.length); while (SLOT.includes(ri)); setSlot(k,ri); }
   if (T>SAVER.nextFly){ SAVER.nextFly=T+12+rnd()*10; spawnFly(); } }
 
+/* ======================================================================
+   GRAB, DRAG AND THROW: drag a critter along the stage and drop it on
+   another spot to swap places, or fling it off the front of the stage for a
+   stage dive: the crowd catches it, passes it overhead and throws it back.
+   ====================================================================== */
+let GRAB=null;                      // {i, x, y, hist:[[t,sx,sy]]}
+function grabStart(i){ const c=CRIT[i]; if (c.dive) return false; GRAB={i,x:c.px,y:c.py,hist:[]}; c.held=true; sfx(whoosh); return true; }
+/* the grabbed critter follows the pointer across the stage plane (z=0) */
+function grabMove(e){ if (!GRAB) return; const [col,row]=cellAt(e), rd=cellRay(col,row);
+  GRAB.hist.push([performance.now(),e.clientX,e.clientY]); while (GRAB.hist.length>6) GRAB.hist.shift();
+  if (abs(rd[2])>1e-4){ const t=-RO[2]/rd[2]; if (t>0){ GRAB.x=clamp(RO[0]+rd[0]*t,-8.5,8.5); GRAB.y=clamp(RO[1]+rd[1]*t,1.6,5); } }
+  GRAB.row=row; }
+function grabEnd(e){ if (!GRAB) return; const g=GRAB, c=CRIT[g.i]; GRAB=null; c.held=false;
+  const h=g.hist, a=h[0], b=h[h.length-1], dt=a&&b?max(1,b[0]-a[0]):1, dyT=a&&b?b[2]-a[2]:0, vy=dyT/dt;
+  const edge=proj(g.x,0,STZ), below=edge && g.row!==undefined && g.row>edge[1];
+  if (below || (vy>1.1 && dyT>40)){ stageDive(g.i,g.x,g.y); return; }
+  let j=0; for (let k=1;k<3;k++) if (abs(XS[k]-g.x)<abs(XS[j]-g.x)) j=k;
+  if (j!==g.i) swapSpots(g.i,j,g.x,g.y); else { c.slide={x:g.x,y:g.y,t0:T}; } }
+function swapSpots(i,j,gx,gy){ const ci=CRIT[i], cj=CRIT[j];
+  [SLOT[i],SLOT[j]]=[SLOT[j],SLOT[i]]; CRIT[i]=cj; CRIT[j]=ci;
+  ci.x0=XS[j]; ci.baseYaw=YAWS[j]; cj.x0=XS[i]; cj.baseYaw=YAWS[i];
+  ci.slide={x:gx,y:gy,t0:T}; cj.slide={x:XS[j],y:1.6,t0:T};
+  sfx(whoosh); vibes(15,'SWAP!',true); trophy('swap'); }
+function stageDive(i,x,y){ const c=CRIT[i]; const lx=clamp(x,-3,3);
+  c.dive={t0:T,x0:x,y0:y,lx,dir:lx>0?-1:1}; sfx(whoosh); hype(15); vibes(60,'STAGE DIVE!',true); trophy('stagedive');
+  POPS.push({txt:pick(['STAGE DIVE!!','CATCH '+c.name+'!','INCOMING!']),x:lx,y:2.6,z:4.2,age:0,life:1.6,m:NH(floor(rnd()*12))}); }
+/* where a held, sliding or diving critter really is: [x,y,z,roll] or null */
+function critPlace(c,px,py,roll){
+  if (c.held && GRAB && CRIT[GRAB.i]===c) return [GRAB.x,GRAB.y+0.15*sin(T*9),0.6,0.25*sin(T*7)];
+  if (c.slide){ const k=sm((T-c.slide.t0)/0.45); if (k>=1){ c.slide=null; return null; }
+    return [mix(c.slide.x,px,k),mix(c.slide.y,py,k)+0.6*sin(PI*k),0.6*(1-k),roll*k]; }
+  const d=c.dive; if (!d) return null; const a=T-d.t0, FL=0.8, CA=6.5, BK=0.9;
+  if (a<FL){ const k=a/FL; return [mix(d.x0,d.lx,k),mix(d.y0,1.7,k)+2.2*sin(PI*k),mix(0.6,4.4,k),PI/2*sm(k)+TAU*k]; }
+  if (a<FL+CA){ const k=(a-FL)/CA, x=d.lx+d.dir*3.2*sin(PI*k)+0.4*sin(a*2.3);
+    d.cx=x; if (floor(a*1.4)!==d.pt){ d.pt=floor(a*1.4); const p=pick(CROWD); POPS.push({txt:pick(['WOOO!','GOT YOU!','PASS IT ON','UP UP UP','\\o/']),x:p.x,y:p.h+0.9,z:p.z,age:0,life:1.3,m:NH(floor(rnd()*12))}); hype(2); }
+    return [x,1.7+0.18*abs(sin(PI*CLK.B)),4.4,PI/2+0.12*sin(a*3)]; }
+  if (a<FL+CA+BK){ const k=(a-FL-CA)/BK, sx=d.cx===undefined?d.lx:d.cx; return [mix(sx,px,k),mix(1.7,py,k)+2.6*sin(PI*k),4.4*(1-k),(PI/2)*(1-sm(k))-TAU*k]; }
+  c.dive=null; d.cx=undefined; poof(CRIT.indexOf(c)); return null; }
+const diveX=()=>{ for (const c of CRIT) if (c.dive && c.dive.cx!==undefined) return c.dive.cx; return null; };
+
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 function render(){
@@ -2696,9 +2739,10 @@ function critAt(c,r){ for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++){ con
 addEventListener('pointerdown',e=>{ startAudio(); vibeInput(); if (saverInput()){ SAVER.swallow=true; return; } PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if (PTRS.size===2){ const ps=pinchState(); PINCH={d0:ps.d,y0:ps.my,z0:camZoom,b0:CLK.bpm}; downAt=null; return; }
   if (PTRS.size>2) return;
-  downAt={x:e.clientX,y:e.clientY,yaw:userYaw,pitch:userPitch,moved:false,t0:performance.now(),touch:e.pointerType==='touch'}; });
+  downAt={x:e.clientX,y:e.clientY,yaw:userYaw,pitch:userPitch,moved:false,t0:performance.now(),touch:e.pointerType==='touch'};
+  if (!panelOpen()){ const [c,r]=cellAt(e); if (!btnAt(c,r)) downAt.crit=critAt(c,r); } });
 const ptrEnd=e=>{ PTRS.delete(e.pointerId); if (PTRS.size<2 && PINCH){ PINCH=null; downAt=null; } };
-addEventListener('pointercancel',e=>{ ptrEnd(e); downAt=null; });
+addEventListener('pointercancel',e=>{ ptrEnd(e); downAt=null; if (GRAB){ CRIT[GRAB.i].held=false; CRIT[GRAB.i].slide={x:GRAB.x,y:GRAB.y,t0:T}; GRAB=null; } });
 addEventListener('pointermove',e=>{
   if (SAVER.on && e.pointerType==='mouse'){ if (SAVER.px===null){ SAVER.px=e.clientX; SAVER.py=e.clientY; } else if (abs(e.clientX-SAVER.px)+abs(e.clientY-SAVER.py)>24) saverInput(); }
   else if (e.pointerType==='mouse' && (e.movementX||e.movementY)) SAVER.lastT=T;
@@ -2706,12 +2750,14 @@ addEventListener('pointermove',e=>{
   if (PINCH && PTRS.size===2){ const ps=pinchState(); camZoom=clamp(PINCH.z0*PINCH.d0/ps.d,0.55,1.8);
     const nb=clamp(PINCH.b0+Math.round((PINCH.y0-ps.my)/14)*2,80,250); if (nb!==CLK.bpm) setBpm(nb); return; }
   if (downAt){ const dx=e.clientX-downAt.x, dy=e.clientY-downAt.y; if (abs(dx)+abs(dy)>6) downAt.moved=true;
-    if (downAt.moved){ if (TOUR.mode) stopTour(); userYaw=downAt.yaw-dx*0.006; userPitch=clamp(downAt.pitch+dy*0.004,-0.1,0.9); lastDrag=T; } }
+    if (downAt.moved && downAt.crit>=0){ if (!GRAB && !grabStart(downAt.crit)) downAt.crit=-1; else grabMove(e); }
+    else if (downAt.moved){ if (TOUR.mode) stopTour(); userYaw=downAt.yaw-dx*0.006; userPitch=clamp(downAt.pitch+dy*0.004,-0.1,0.9); lastDrag=T; } }
   lastMoveT=T; const [c,r]=cellAt(e); hoverBtn=btnAt(c,r);
   document.body.style.cursor=downAt&&downAt.moved?'grabbing':(hoverBtn||critAt(c,r)>=0)?'pointer':'crosshair'; });
 addEventListener('pointerup',e=>{
   if (SAVER.swallow){ SAVER.swallow=false; downAt=null; PTRS.delete(e.pointerId); return; }
   startAudio(); const wasPinch=!!PINCH; ptrEnd(e); if (wasPinch) return;
+  if (GRAB){ grabEnd(e); downAt=null; return; }
   if (downAt && !downAt.moved){ const [c,r]=cellAt(e), longP=downAt.touch && performance.now()-downAt.t0>450;
     const b=btnAt(c,r)||(downAt.touch?(btnAt(c,r-1)||btnAt(c,r+1)):null);
     if (b) b.act();
