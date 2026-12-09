@@ -642,7 +642,7 @@ function musOf(e){ const i=SONGSEL[e.name]||0; return i&&isUnl(e,i)?e.alts[i-1].
 function saveUnl(){ try { localStorage.setItem(SONGS_KEY,JSON.stringify(UNL)); } catch(e){} }
 function unlockSong(i){ const e=ERA;
   if (isUnl(e,i)){ pickSong(i); return; }
-  (UNL[e.name]=UNL[e.name]||{})[i]=1; saveUnl(); SONGSEL[e.name]=i;
+  (UNL[e.name]=UNL[e.name]||{})[i]=1; saveUnl(); SONGSEL[e.name]=i; vibeSong();
   songAnn='SECRET SONG UNLOCKED: '+e.name+' '+SONGKIND[i]+' - "'+songTitle(e,i)+'"   ('+songsFound()+'/'+ERAS.length*3+' found)'; songAnnT=T;
   sfx(airhorn); confetti(160,true); confetti(60,false); triggerDrop(); hudBurst(floor(ROWS*0.35),floor(COLS/2),ERA.hue);
   for (const c of CRIT){ const h=headWorld(c,0.9); POPS.push({txt:pick(['TUNE!!','WHEEL UP!','NEW DUBPLATE!','BIG TUNE!','OI OI!']),x:h[0],y:h[1],z:h[2],age:0,life:2.2,m:HUE0+ERA.hue}); } }
@@ -1069,11 +1069,11 @@ let showEvent=false, evT=0, PANEL=null, showCrew=false;
 const EVLINKS=[['mnmlevents.com/baseck','https://mnmlevents.com/baseck'],['collapsepgh.com','https://collapsepgh.com']];
 function openURL(u){ const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); }
 let showHelp=false, hudHidden=false, hideT=-99, lastMoveT=-99;
-const panelOpen=()=>showEvent||showCrew||showHelp;
-function toggleCrew(){ showCrew=!showCrew; if (showCrew){ showEvent=false; showHelp=false; } }
-function toggleHelp(){ showHelp=!showHelp; if (showHelp){ showEvent=false; showCrew=false; } }
+const panelOpen=()=>showEvent||showCrew||showHelp||showTrophy;
+function toggleCrew(){ showCrew=!showCrew; if (showCrew){ showEvent=false; showHelp=false; showTrophy=false; } }
+function toggleHelp(){ showHelp=!showHelp; if (showHelp){ showEvent=false; showCrew=false; showTrophy=false; } }
 function toggleHud(){ hudHidden=!hudHidden; hideT=T; if (hudHidden){ showHelp=false; showCrew=false; if (showEvent) toggleEvent(); } }
-function toggleEvent(){ showEvent=!showEvent; evT=T; showCrew=false; showHelp=false; if (showEvent){ sfx(airhorn); blimpT0=-1; } else nextBlimpT=max(nextBlimpT,T+25); }
+function toggleEvent(){ showEvent=!showEvent; evT=T; showCrew=false; showHelp=false; showTrophy=false; if (showEvent){ sfx(airhorn); blimpT0=-1; } else nextBlimpT=max(nextBlimpT,T+25); }
 /* the party blimp: drifts across now and then, click it to open THE PARTY */
 let blimpT0=-1, nextBlimpT=7;
 const BIW=24, BC=t=>{ const p=BIW-t.length, a=floor(p/2); return ' '.repeat(a)+t+' '.repeat(p-a); };
@@ -1147,13 +1147,13 @@ function updateChars(dt){
     const tx=c.bx, ty=0, tz=c.bz+0.4; let ax=tx-S.x, ay=ty-S.y, az=tz-S.z; const L=sqrt(ax*ax+ay*ay+az*az);
     S.ax=ax/L; S.ay=ay/L; S.az=az/L; S.len=L; S.hue=c.hue; S.tx=tx; S.tz=tz; }
 }
-function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); } shout(c); }
+function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); } shout(c); }
 /* swapping critters in and out */
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
   SLOT[i]=ri; CRIT[i]=spawn(ri,i); poof(i); }
 function cycleSlot(i){ let ri=SLOT[i]; do ri=(ri+1)%ROSTER.length; while (SLOT.includes(ri)); setSlot(i,ri); }
-function shuffleCrew(){ const p=ROSTER.map((_,i)=>i).sort(()=>rnd()-0.5); for (let i=0;i<3;i++){ SLOT[i]=p[i]; CRIT[i]=spawn(p[i],i); poof(i); } }
+function shuffleCrew(){ const p=ROSTER.map((_,i)=>i).sort(()=>rnd()-0.5); for (let i=0;i<3;i++){ SLOT[i]=p[i]; CRIT[i]=spawn(p[i],i); poof(i); } vibeShuffle(); }
 function poof(i){ const c=CRIT[i], R=ROSTER[c.ri]; sfx(whoosh); fogBurst=max(fogBurst,0.45); c.lastTouch=T;
   for (let k=0;k<36;k++){ const a=rnd()*TAU; PARTS.push({x:c.x0+cos(a)*0.4,y:0.3+rnd()*2.8,z:sin(a)*0.4,vx:cos(a)*(2+rnd()*3),vy:rnd()*2,vz:sin(a)*(1+rnd()*2),age:0,life:1.2,ch:pick(['*','+','.','o']),m:HUE0+R.tagHue,kind:0,g:1,seed:rnd()*9}); }
   POPS.push({txt:'ENTER '+R.name+' the '+R.animal+' ('+R.scene.toLowerCase()+')',x:c.x0,y:3.7,z:0.3,age:0,life:2.6,m:HUE0+R.tagHue}); }
@@ -1175,7 +1175,7 @@ function shout(c){
     for (let i=0;i<6;i++){ const a=rnd()*TAU; PARTS.push({x:h[0],y:h[1]-0.5,z:h[2],vx:cos(a)*2.5,vy:1+rnd()*1.5,vz:sin(a)*1.5,age:0,life:2.4,kind:1,g:0,m:45,seed:rnd()*9}); } }
   else for (let i=0;i<10;i++) PARTS.push({x:h[0],y:h[1]-0.4,z:h[2],vx:(rnd()-0.5)*4.5,vy:2+rnd()*2.5,vz:(rnd()-0.5)*2.5,age:0,life:1.3,ch:pick(R.pch),m:col,kind:0,g:8,seed:rnd()*9});
 }
-function triggerDrop(){ if (section(CLK.B)!==0) return; SONG.drop=Math.ceil(CLK.B/4)*4+4; }
+function triggerDrop(){ if (section(CLK.B)!==0) return; SONG.drop=Math.ceil(CLK.B/4)*4+4; vibeDrop(); }
 /* the fog machines: F toggles them, they blast a jet every two bars while they're on */
 function doFog(){ fogOn=!fogOn; if (fogOn){ fogBurst=max(fogBurst,0.6); fogJet(true); } }
 function fogJet(big){ sfx(fogHiss); fogBurst=min(1,fogBurst+(big?0.4:0.25));
@@ -1304,7 +1304,7 @@ function updateFlys(){
   for (let i=STAMPS.length-1;i>=0;i--) if (T-STAMPS[i].t0>STAMPS[i].life) STAMPS.splice(i,1);
 }
 function hitFly(f){ const [x,y]=flyPos(f), w=f.ty.art[0].length, c=x+floor(w/2); FLYS.splice(FLYS.indexOf(f),1);
-  hudBurst(y+1,c,f.ty.hue); f.ty.hit(f,c); }
+  hudBurst(y+1,c,f.ty.hue); f.ty.hit(f,c); vibeFly(f.ty.id); }
 function drawFlys(){
   if (panelOpen()) return;
   for (const f of FLYS){ const [x,y]=flyPos(f), lab='fly'+f.uid, hot=hoverBtn&&hoverBtn.label===lab, w=f.ty.art[0].length;
@@ -1384,7 +1384,7 @@ function startTour(m){ startAudio(); TOUR.mode=m; TOUR.i=-1; TOUR.out=-99; nextS
 function stopTour(quiet){ if (!TOUR.mode) return; TOUR.mode=0; TOUR.out=T; TOUR.from=TOUR.last; if (!quiet) toast('CAMERA TOUR OFF',4); }
 function cycleTour(){ const m=(TOUR.mode+1)%3; if (m) startTour(m); else stopTour(); }
 function nextShot(){ TOUR.from=TOUR.last; TOUR.i++; TOUR.t0=T;
-  if (TOUR.i>=SHOTS.length){ if (TOUR.mode===1) TOUR.i=0; else { TOUR.i=SHOTS.length-1; stopTour(true); toast('CAMERA TOUR DONE',4); } } }
+  if (TOUR.i>=SHOTS.length){ trophy('tour'); if (TOUR.mode===1) TOUR.i=0; else { TOUR.i=SHOTS.length-1; stopTour(true); toast('CAMERA TOUR DONE',4); } } }
 function tourPose(){ if (T-TOUR.t0>=SHOTS[TOUR.i].dur) nextShot(); if (!TOUR.mode) return null;
   const sh=shotOf(TOUR.i), a=T-TOUR.t0, pose=shotPose(sh,clamp(a/sh.dur,0,1)), tr=min(2.4,sh.dur*0.4);
   return TOUR.from && a<tr ? mixPose(TOUR.from,pose,sm(a/tr)*sm(a/tr)*(3-2*sm(a/tr))) : pose; }
@@ -1418,7 +1418,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt);
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick();
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -2000,6 +2000,7 @@ const HELPCOLS=[
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['R','replay the intro'],[''],
+  ['VIBES'],['A','trophy cabinet and score'],['everything','scores silly points, fast = combo'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
@@ -2059,9 +2060,126 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud();
-  if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B);
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud();
+  if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
+}
+
+/* ======================================================================
+   VIBES: a deeply unserious score. Points for dance moves, crews, flybys,
+   places, scenes and general chaos. Quick actions chain into a combo.
+   Trophies and your best score are kept between visits where storage works.
+   ====================================================================== */
+const VIBE={score:0,best:0,combo:1,lastT:-99,fx:[],rank:0,got:{},moves:{},crews:{},places:{},scenes:{},flys:{},pals:{},
+  taps:[],sticks:0,shuffles:0,ducks:0,litterT:-99,bpmHist:[],inputT:0,idled:false,crewKey:'',envName:'',sceneName:'',init:false};
+const RANKS=[[0,'WALLFLOWER'],[300,'HEAD NODDER'],[1000,'TWO-STEPPER'],[2500,'GLOWSTICK WIZARD'],[5000,'PEAK TIME LEGEND'],
+  [9000,'CERTIFIED NAN-RAVER'],[15000,'GOD OF THE DANCEFLOOR'],[25000,'ONE WITH THE SUBWOOFER'],[40000,'ASCENDED BEYOND BPM']];
+const COMBOS=[
+  ['MOSH PIT MENACES',['SCRAPS','GRUMBO','HAKKUH'],300], ['THE SAD BOI COVEN',['VESPER','MOPEY','GRUMBO'],300],
+  ['PLUR SQUAD',['KANDI','LILYPAD','GLORIA'],300], ['NO SLEEP TILL SUNDAY',['KRAH','HAKKUH','RINSE'],300],
+  ['BIRDS (AND A BAT)',['VESPER','GLORIA','KRAH'],300], ['ALL BLACK EVERYTHING',['KRAH','VESPER'],150],
+  ['NORTHERN SOUL TRAIN',['WELLER','GLORIA'],150], ['EYELINER ALLIANCE',['MOPEY','VESPER'],150],
+  ['200 BPM BESTIES',['HAKKUH','RINSE'],150], ['HORIZONTAL VIBES',['BUBBLES','LILYPAD'],150],
+  ['MALL PUNKS',['SCRAPS','MOPEY'],150], ['GLITTER EMERGENCY',['KANDI','GLORIA'],150],
+  ['SLOW AND LOW',['GRUMBO','BUBBLES'],150], ['BASS IN YOUR FACE',['BUBBLES','RINSE'],150]];
+/* id, name, points, how to get it */
+const TROPHIES=[
+  ['move1','FIRST STEPS',20,'click a critter to make it dance'], ['moves10','MOVE COLLECTOR',100,'see 10 different dance moves'],
+  ['moves25','MOVE HOARDER',250,'see 25 different dance moves'], ['dizzy','DIZZY CRITTER',30,'click one critter 10 times, fast'],
+  ['shuffle10','SHUFFLE ADDICT',100,'shuffle the crew 10 times'], ['crews5','PARTY PLANNER',150,'try 5 different crews'],
+  ['crews20','TALENT AGENT',400,'try 20 different crews'],
+  ...COMBOS.map(([n,mem,p])=>['combo:'+n,n,p,'secret crew: '+mem[0]+' + '+mem.slice(1).map(()=>'?').join(' + ')]),
+  ['fly1','FLYBY SWATTER',25,'click something flying past'], ['duck3','DUCK HUNTER',150,'bonk 3 ducks'],
+  ['flyall','FLYBY COLLECTOR',500,'catch every kind of flyby'], ['place3','DAY TRIPPER',150,'visit 3 places (G)'],
+  ['placeall','INTERDIMENSIONAL RAVER',1300,'visit all 13 places'], ['scene1','SCENE KID',50,'pick a scene'],
+  ['sceneall','SCENE QUEEN',500,'try all 9 scenes'], ['bpm250','HEART RATE CRITICAL',250,'hit 250 BPM'],
+  ['bpm80','SLOTH MODE',80,'slow right down to 80 BPM'], ['whiplash','TEMPO WHIPLASH',100,'swing the tempo 100 BPM in 3 seconds'],
+  ['drop1','DROP IT',30,'trigger a drop (SPACE)'], ['dropfast','MAXIMUM CARNAGE',250,'drop at 230 BPM or faster'],
+  ['overload','SENSORY OVERLOAD',100,'lasers, fog and strobe all at once'], ['sticks50','GLOWSTICK GOBLIN',150,'throw 50 glowsticks'],
+  ['litter','LITTERBUG',-50,'leave far too many glowsticks lying around'], ['song1','CRATE DIGGER',500,'unlock a secret song'],
+  ['song5','DUBPLATE SPECIALIST',1000,'unlock 5 secret songs'], ['rainbow','TASTE THE RAINBOW',140,'try every colour palette (K)'],
+  ['tour','DIRECTOR\'S CUT',300,'watch the whole camera tour (T)'], ['combo8','COMBO BREAKER BREAKER',400,'reach a x8 combo'],
+  ['mute','SILENT DISCO',20,'mute the music'], ['help','READ THE MANUAL',5,'open the help'],
+  ['party','SAVE THE DATE',25,'open the party flyer (E)'], ['zen','ZEN MODE',60,'hide the controls for 30 seconds'],
+  ['idle','ARE YOU STILL THERE?',-1,'do absolutely nothing for a minute']];
+const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
+  warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
+const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
+try { const o=JSON.parse(localStorage.getItem('critterRaveVibes')||'{}'); VIBE.best=o.best||0; VIBE.got=o.got||{}; } catch(e){}
+function saveVibes(){ try { localStorage.setItem('critterRaveVibes',JSON.stringify({best:VIBE.best,got:VIBE.got})); } catch(e){} }
+const gotCount=()=>TROPHIES.filter(t=>VIBE.got[t[0]]).length;
+function vibes(pts,why,noCombo){
+  let mult=1;
+  if (pts>0 && !noCombo){ VIBE.combo=T-VIBE.lastT<2.5?min(8,VIBE.combo+1):1; VIBE.lastT=T; mult=VIBE.combo; }
+  const p=pts*mult; VIBE.score=max(0,VIBE.score+p);
+  VIBE.fx.push({txt:(p>=0?'+':'')+p+'  '+why+(mult>1?'  x'+mult:''),t0:T,m:p<0?NH(0):NH(floor(rnd()*12)),big:abs(p)>=200||p<0});
+  if (VIBE.fx.length>6) VIBE.fx.shift();
+  if (VIBE.score>VIBE.best) VIBE.best=VIBE.score;
+  let r=VIBE.rank; while (r+1<RANKS.length && VIBE.score>=RANKS[r+1][0]) r++;
+  if (r>VIBE.rank){ VIBE.rank=r; toast('RANK UP!  YOU ARE NOW: '+RANKS[r][1],3); if (audioOn) sfx(airhorn); confetti(90,true); }
+  if (mult===8) trophy('combo8');
+  saveVibes(); }
+function trophy(id){ if (VIBE.got[id]) return; const t=TROPHIES.find(x=>x[0]===id); if (!t) return; VIBE.got[id]=1;
+  vibes(t[2],'TROPHY: '+t[1],true); if (audioOn) sfx(t[2]<0?sadTrom:beep); hudBurst(ROWS-3,COLS-12,t[2]<0?0:3); }
+/* hooks the rest of the page calls */
+function vibeMove(i){ const c=CRIT[i], nm=movesOf(c)[c.mi][0], drop=SEC===2?2:1;
+  if (!VIBE.moves[nm]){ VIBE.moves[nm]=1; vibes(30*drop,'NEW MOVE: '+nm+(drop>1?' (ON THE DROP)':'')); } else vibes(5*drop,pick(MOVEWORDS));
+  trophy('move1'); const n=Object.keys(VIBE.moves).length; if (n>=10) trophy('moves10'); if (n>=25) trophy('moves25');
+  VIBE.taps.push([i,T]); VIBE.taps=VIBE.taps.filter(([,t])=>T-t<4); if (VIBE.taps.filter(([j])=>j===i).length>=10){ VIBE.taps=[]; vibes(1,'DIZZY CRITTER',true); trophy('dizzy'); } }
+function vibeShuffle(){ VIBE.shuffles++; vibes(5,'SHUFFLED'); if (VIBE.shuffles>=10) trophy('shuffle10'); }
+function vibeFly(id){ const f=FLYPTS[id]||['FLYBY',20]; vibes(f[1],f[0]); VIBE.flys[id]=1; trophy('fly1');
+  if (id==='duck' && ++VIBE.ducks>=3) trophy('duck3'); if (Object.keys(FLYPTS).every(k=>VIBE.flys[k])) trophy('flyall'); }
+function vibeDrop(){ vibes(25,'DROP IT'); trophy('drop1'); if (CLK.bpm>=230) trophy('dropfast'); }
+function vibeStick(){ VIBE.sticks++; vibes(1,'GLOWSTICK'); if (VIBE.sticks>=50) trophy('sticks50');
+  if (STICKS.length>30 && T-VIBE.litterT>12){ VIBE.litterT=T; vibes(-5,'LITTERING'); trophy('litter'); } }
+function vibeSong(){ vibes(500,'SECRET SONG!',true); trophy('song1'); if (songsFound()-ERAS.length>=5) trophy('song5'); }
+/* everything else is noticed by watching the state once a frame */
+function vibeTick(){
+  const key=SLOT.slice().sort((a,b)=>a-b).join(','), names=SLOT.map(ri=>ROSTER[ri].name);
+  if (!VIBE.init){ VIBE.init=true; VIBE.crewKey=key; VIBE.crews[key]=1; VIBE.envName=ENV.name; VIBE.places[ENV.name]=1; VIBE.inputT=T; }
+  if (key!==VIBE.crewKey){ VIBE.crewKey=key;
+    if (!VIBE.crews[key]){ VIBE.crews[key]=1; vibes(40,'NEW CREW: '+names.join(' + ')); const n=Object.keys(VIBE.crews).length; if (n>=5) trophy('crews5'); if (n>=20) trophy('crews20'); }
+    for (const [cn,mem] of COMBOS) if (mem.every(m=>names.includes(m))) trophy('combo:'+cn); }
+  if (ENV.name!==VIBE.envName){ VIBE.envName=ENV.name;
+    if (!VIBE.places[ENV.name]){ VIBE.places[ENV.name]=1; vibes(150,'PASSPORT STAMP: '+ENV.name); const n=Object.keys(VIBE.places).length; if (n>=3) trophy('place3'); if (n>=SETTINGS.length-1) trophy('placeall'); } }
+  const sn=SCENE?SCENE.name:''; if (sn!==VIBE.sceneName){ VIBE.sceneName=sn;
+    if (sn && !VIBE.scenes[sn]){ VIBE.scenes[sn]=1; vibes(100,'NEW SCENE: '+sn); trophy('scene1'); if (Object.keys(VIBE.scenes).length>=SCENES.length) trophy('sceneall'); } }
+  const h=VIBE.bpmHist; if (!h.length||h[h.length-1][1]!==CLK.bpm){ h.push([T,CLK.bpm]); while (h.length&&T-h[0][0]>3) h.shift();
+    const bs=h.map(x=>x[1]); if (max(...bs)-min(...bs)>=100) trophy('whiplash'); if (CLK.bpm>=250) trophy('bpm250'); if (CLK.bpm<=80) trophy('bpm80'); }
+  if (lasersOn&&fogOn&&strobeOn) trophy('overload');
+  VIBE.pals[PALSEL]=1; if (PALETTES.every((_,i)=>VIBE.pals[i])) trophy('rainbow');
+  if (hudHidden && T-hideT>30) trophy('zen');
+  if (showHelp) trophy('help'); if (showEvent) trophy('party'); if (muted) trophy('mute');
+  if (started && !TOUR.mode && !VIBE.idled && T-VIBE.inputT>60){ VIBE.idled=true; vibes(-1,'ARE YOU STILL THERE?'); trophy('idle'); }
+  while (VIBE.fx.length && T-VIBE.fx[0].t0>2.6) VIBE.fx.shift(); }
+function vibeInput(){ VIBE.inputT=T; VIBE.idled=false; }
+/* score line, bottom right, with the points popping up above it */
+function vibeHud(){ if (panelOpen()) return; const r=ROWS-2;
+  VIBE.fx.forEach((f,i)=>{ const a=T-f.t0, rr=r-1-(VIBE.fx.length-1-i), l=a>2.1?(2.6-a)/0.5:1, c=COLS-2-f.txt.length;
+    if (rr>3) hpush(rr,max(0,c),f.txt,f.big&&(floor(T*10)&1)?41:f.m,l); });
+  if (hudHidden) return;
+  const live=VIBE.combo>1&&T-VIBE.lastT<2.5, cmb=live?'  x'+VIBE.combo+' COMBO!':'', sc=VIBE.score.toLocaleString('en-US'), rk='  '+RANKS[VIBE.rank][1]+'  ';
+  const tro='[A trophies '+gotCount()+'/'+TROPHIES.length+']', w=6+sc.length+cmb.length+rk.length+tro.length; let c=max(0,COLS-2-w);
+  hpush(r,c,'VIBES',41,1); c+=6; hpush(r,c,sc,47,1); c+=sc.length; if (live){ hpush(r,c,cmb,NH(floor(T*12)),1); c+=cmb.length; }
+  hpush(r,c,rk,NH(VIBE.rank*2+3),0.9); c+=rk.length;
+  const hot=hoverBtn&&hoverBtn.label==='trophies'; hpush(r,c,tro,hot?42:40,hot?1:0.75); BTN.push({r,c0:c,c1:c+tro.length-1,act:toggleTrophy,label:'trophies'}); }
+let showTrophy=false;
+function toggleTrophy(){ showTrophy=!showTrophy; if (showTrophy){ showHelp=false; showCrew=false; showEvent=false; } }
+function trophyPanel(B){
+  const cw=clamp(floor((COLS-10)/2),54,74), two=COLS>=cw*2+8, list=TROPHIES, half=two?Math.ceil(list.length/2):list.length;
+  const W=min(COLS-2,two?cw*2+6:cw+6), H=min(ROWS-3,half+7), c0=max(0,floor((COLS-W)/2)), r0=max(2,floor((ROWS-H)/2));
+  PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
+  const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
+  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' THE TROPHY CABINET ',HUE0+((floor(B)+6)%12),1);
+  for (let i=1;i<H-1;i++) hpush(r0+i,c0,blank,bh,1);
+  const nx=RANKS[VIBE.rank+1], head='VIBES '+VIBE.score.toLocaleString('en-US')+'   best '+VIBE.best.toLocaleString('en-US')+'   rank: '+RANKS[VIBE.rank][1]+(nx?'   next: '+nx[1]+' at '+nx[0].toLocaleString('en-US'):'   (max rank, go outside)');
+  hpush(r0+2,c0+3,head.slice(0,W-6),47,1); hpush(r0+2,c0+3,'VIBES',41,1);
+  const rows=H-6;
+  list.forEach((t,i)=>{ const col=two?floor(i/half):0, j=two?i%half:i; if (j>=rows) return; const x=c0+3+col*(cw+1), r=r0+4+j, got=VIBE.got[t[0]];
+    if (got){ hpush(r,x,('* '+t[1]).padEnd(25).slice(0,25),t[2]<0?NH(0):NH(i*5),1); hpush(r,x+25,((t[2]>0?'+':'')+t[2]).padEnd(6),47,0.8); hpush(r,x+31,t[3].slice(0,cw-32),40,0.6); }
+    else { hpush(r,x,'  ???',40,0.5); hpush(r,x+31,t[3].slice(0,cw-32),40,0.5); } });
+  hpush(r0+H-1,c0,edge,bh,1);
+  const cl=' [A] or click here to close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:toggleTrophy,label:cl}); hpush(r0+H-1,c0+W-3-cl.length,cl,HUE0+((floor(B)+6)%12),1);
 }
 
 /* ---------------- frame ---------------- */
@@ -2155,7 +2273,7 @@ function cellAt(e){ const r=scr.getBoundingClientRect(); return [floor((e.client
 function btnAt(c,r){ for (const b of BTN) if (b.r===r && c>=b.c0 && c<=b.c1) return b; return null; }
 function critAt(c,r){ for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++){ const cc=c+dc, rr=r+dr;
   if (cc>=0&&rr>=0&&cc<COLS&&rr<ROWS && PKC[rr*COLS+cc]>=0) return PKC[rr*COLS+cc]; } return -1; }
-addEventListener('pointerdown',e=>{ startAudio(); downAt={x:e.clientX,y:e.clientY,yaw:userYaw,pitch:userPitch,moved:false}; });
+addEventListener('pointerdown',e=>{ startAudio(); vibeInput(); downAt={x:e.clientX,y:e.clientY,yaw:userYaw,pitch:userPitch,moved:false}; });
 addEventListener('pointermove',e=>{
   if (downAt){ const dx=e.clientX-downAt.x, dy=e.clientY-downAt.y; if (abs(dx)+abs(dy)>6) downAt.moved=true;
     if (downAt.moved){ if (TOUR.mode) stopTour(); userYaw=downAt.yaw-dx*0.006; userPitch=clamp(downAt.pitch+dy*0.004,-0.1,0.9); lastDrag=T; } }
@@ -2171,21 +2289,21 @@ addEventListener('pointerup',e=>{
       if (ci>=0){ if (e.shiftKey) cycleSlot(ci); else nextMove(ci); }
       else if (c>=0&&r>=0&&c<COLS&&r<ROWS){ const rd=cellRay(c,r); let tx, tz;
         if (rd[1]<0){ const t=-RO[1]/rd[1]; tx=clamp(RO[0]+rd[0]*t,-9,9); tz=clamp(RO[2]+rd[2]*t,-5,3.1); } else { tx=(rnd()-0.5)*8; tz=(rnd()-0.5)*3; }
-        tossGlowstick(tx,tz); } } }
+        tossGlowstick(tx,tz); vibeStick(); } } }
   downAt=null; });
 let wheelAcc=0;
 addEventListener('wheel',e=>{ e.preventDefault(); if (e.shiftKey||e.ctrlKey){ camZoom=clamp(camZoom*(1+(e.deltaY||e.deltaX)*0.001),0.55,1.8); return; }
   wheelAcc+=e.deltaY; while (abs(wheelAcc)>=30){ setBpm(CLK.bpm-2*Math.sign(wheelAcc)); wheelAcc-=Math.sign(wheelAcc)*30; } },{passive:false});
 addEventListener('keydown',e=>{
   if (e.metaKey||e.ctrlKey||e.altKey) return;
-  startAudio();
+  startAudio(); vibeInput();
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1);
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a') toggleTrophy();
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
-  else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
+  else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
   else if (e.key==='ArrowUp'){ setBpm(CLK.bpm+5); e.preventDefault(); } else if (e.key==='ArrowDown'){ setBpm(CLK.bpm-5); e.preventDefault(); }
   else if (e.key==='ArrowLeft'){ stopTour(); userYaw+=0.15; lastDrag=T; } else if (e.key==='ArrowRight'){ stopTour(); userYaw-=0.15; lastDrag=T; }
 });
