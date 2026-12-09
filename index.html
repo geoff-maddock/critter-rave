@@ -124,7 +124,7 @@ function startAudio(){
   MASTER=AC.createGain(); MASTER.gain.value=muted?0:0.5;
   const comp=AC.createDynamicsCompressor(); comp.threshold.value=-16; comp.knee.value=8; comp.ratio.value=5; comp.attack.value=0.004; comp.release.value=0.15;
   ANALYSER=AC.createAnalyser(); ANALYSER.fftSize=128; ANALYSER.smoothingTimeConstant=0.6; FREQ=new Uint8Array(ANALYSER.frequencyBinCount);
-  TONE=AC.createBiquadFilter(); TONE.type='lowpass'; TONE.frequency.value=20000; TONE.Q.value=0.8; MASTER.connect(TONE); TONE.connect(comp); comp.connect(AC.destination); comp.connect(ANALYSER);
+  TONE=AC.createBiquadFilter(); TONE.type='lowpass'; TONE.frequency.value=20000; TONE.Q.value=0.8; djBuild(); TONE.connect(comp); comp.connect(AC.destination); comp.connect(ANALYSER);
   const len=AC.sampleRate*2; NOISE=AC.createBuffer(1,len,AC.sampleRate); const nd=NOISE.getChannelData(0); for(let i=0;i<len;i++) nd[i]=rnd()*2-1;
   DSEND=AC.createGain(); DELAY=AC.createDelay(2); DELAY.delayTime.value=45/CLK.bpm;
   FBG=AC.createGain(); FBG.gain.value=0.38; const fb=FBG; const dlp=AC.createBiquadFilter(); dlp.type='lowpass'; dlp.frequency.value=2400;
@@ -1481,7 +1481,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick();
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -1986,7 +1986,7 @@ function drawOverlays(){
   for (const p of CROWD){ const vis=clamp((thr-p.ph)*12,0,1); if (vis<=0) continue;
     const bob=(PK?0.5:SEC===2?0.32:HE<20?0.04:HE>70?0.22:0.15)*abs(sin(PI*(B+p.ph*0.25)));
     let ty=p.type; if (PK||SEC===2||(SEC===1&&buildK>0.6)||(HE>70&&p.ph<0.5&&(floor(B)&1))) ty=0; else if (HE<20) ty=3; else if (p.type===3 && (floor(B+p.ph*4)&1)) ty=0;
-    { const dx=diveX(); if (dx!==null && abs(p.x-dx)<2.2) ty=0; }
+    { const dx=diveX(); if ((dx!==null && abs(p.x-dx)<2.2) || djRewinding()) ty=0; }
     sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8*vis);
     if ((p.phone||(HE<20&&p.ph<0.5)) && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
   if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
@@ -2073,7 +2073,7 @@ const HELPCOLS=[
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
-  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],[''],
+  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
@@ -2154,7 +2154,7 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud();
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud(); djHud();
   if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B); else if (showMenu) menuPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
 }
@@ -2204,7 +2204,8 @@ const TROPHIES=[
   ['streak10','HUMAN DRUM MACHINE',400,'10 perfect beats in a row'], ['sloppy10','TWO LEFT FEET',-10,'miss the beat 10 times'],
   ['event1','WHAT JUST HAPPENED',30,'see a random event (Y)'], ['events5','EXPECT THE UNEXPECTED',250,'see all 5 random events'],
   ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs'], ['share','INFLUENCER',25,'share a link to your rave (U)'],
-  ['swap','MUSICAL CHAIRS',20,'drag a critter onto another spot'], ['stagedive','STAGE DIVER',75,'fling a critter into the crowd']];
+  ['swap','MUSICAL CHAIRS',20,'drag a critter onto another spot'], ['stagedive','STAGE DIVER',75,'fling a critter into the crowd'],
+  ['rewind','WHEEL UP',50,'rewind the tune (backspace)'], ['djall','SELECTA',120,'use all four DJ moves']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2536,7 +2537,7 @@ function dockHud(){ if (!narrow() || hudHidden) return;
 /* MENU: every control as a big row */
 function menuItems(){ const items=[]; CTLGROUPS().forEach(g=>g.forEach(it=>items.push(it)));
   return items.concat([['V','next scene',()=>nextScene(1)],['B','back to base scene',baseScene],['X','shuffle the crew',shuffleCrew],['Y','random event now',randomEvent],
-    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
+    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['Q','DJ: filter sweep',djSweep],['W','DJ: echo throw',djEcho],['D','DJ: stutter',djStutter],['BKSP','DJ: rewind',djRewind],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
 function menuPanel(B){ const items=menuItems(), cw=30, nc=COLS>=cw*2+6?2:1, per=Math.ceil(items.length/nc);
   const W=min(COLS-2,nc*cw+4), H=min(ROWS-4,per+4), c0=max(0,floor((COLS-W)/2)), r0=max(2,floor((ROWS-H)/2));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1}; const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2644,6 +2645,70 @@ function critPlace(c,px,py,roll){
   c.dive=null; d.cx=undefined; poof(CRIT.indexOf(c)); return null; }
 const diveX=()=>{ for (const c of CRIT) if (c.dive && c.dive.cx!==undefined) return c.dive.cx; return null; };
 
+/* ======================================================================
+   DJ MOVES: a filter you can drag across the screen (or auto-sweep with Q),
+   an echo throw (W), a stutter (D) and a rewind (Backspace) that cuts the
+   tune, spins it back and drops it again while the crowd shouts WHEEL UP.
+   Audio: MASTER -> DJF (lowpass) -> DJG (gate) -> TONE, plus an echo bus
+   tapped after DJF that feeds TONE directly so it rings over a cut.
+   ====================================================================== */
+var DJF=null, DJG=null, ETAP=null, EDEL=null, EFB=null;
+const DJ={cut:1,drag:false,sweepT:-99,sweepB:0,rew:-99,back:-1,stut:-99,echo:-99,last:-99,used:{}};
+const cutHz=k=>120*Math.pow(20000/120,clamp(k,0,1));
+function djBuild(){ DJF=AC.createBiquadFilter(); DJF.type='lowpass'; DJF.frequency.value=20000; DJF.Q.value=0.7;
+  DJG=AC.createGain(); MASTER.connect(DJF); DJF.connect(DJG); DJG.connect(TONE);
+  ETAP=AC.createGain(); ETAP.gain.value=0; EDEL=AC.createDelay(2); EDEL.delayTime.value=45/CLK.bpm; EFB=AC.createGain(); EFB.gain.value=0.55;
+  const elp=AC.createBiquadFilter(); elp.type='lowpass'; elp.frequency.value=3200;
+  DJF.connect(ETAP); ETAP.connect(EDEL); EDEL.connect(elp); elp.connect(EFB); EFB.connect(EDEL); elp.connect(TONE); }
+function djCredit(id,pts,txt){ DJ.used[id]=1; hype(4); if (T-DJ.last>4) vibes(pts,txt,true); DJ.last=T;
+  if (['sweep','echo','stutter','rewind'].every(k=>DJ.used[k])) trophy('djall');
+  const p=pick(CROWD); POPS.push({txt:pick(['OOOH','YES DJ!','SELECTA!','BIG TUNE']),x:p.x,y:p.h+0.9,z:p.z,age:0,life:1.4,m:NH(floor(rnd()*12))}); }
+function djSetCut(k){ DJ.cut=clamp(k,0,1); if (DJF){ DJF.frequency.setTargetAtTime(cutHz(DJ.cut),AC.currentTime,0.02); DJF.Q.setTargetAtTime(DJ.cut>0.97?0.7:3,AC.currentTime,0.05); } }
+/* Q: down and back up over four beats */
+function djSweep(){ startAudio(); DJ.sweepT=T; DJ.sweepB=CLK.B; djCredit('sweep',10,'FILTER SWEEP'); }
+/* W: throw the next beat into the echo and let it ring while the dry dips */
+function djEcho(){ startAudio(); if (!AC||!ETAP) return; const t=AC.currentTime, bt=60/CLK.bpm;
+  EDEL.delayTime.setValueAtTime(45/CLK.bpm,t); ETAP.gain.cancelScheduledValues(t); ETAP.gain.setValueAtTime(1,t); ETAP.gain.setValueAtTime(0,t+bt);
+  EFB.gain.cancelScheduledValues(t); EFB.gain.setValueAtTime(0.68,t); EFB.gain.setTargetAtTime(0.5,t+bt*4,bt);
+  DJG.gain.cancelScheduledValues(t); DJG.gain.setValueAtTime(1,t+bt); DJG.gain.linearRampToValueAtTime(0.12,t+bt+0.05); DJG.gain.setValueAtTime(0.12,t+bt*3); DJG.gain.linearRampToValueAtTime(1,t+bt*3+0.08);
+  DJ.echo=T; djCredit('echo',10,'ECHO THROW'); }
+/* D: chop the mix into 16ths, then 32nds, for two beats */
+function djStutter(){ startAudio(); if (!AC||!DJG) return; const t=AC.currentTime, bt=60/CLK.bpm, g=DJG.gain; g.cancelScheduledValues(t);
+  let x=t; for (let i=0;i<8;i++){ const st=i<4?bt/4:bt/8; for (let s=0;s<(i<4?1:2);s++){ g.setValueAtTime(1,x); g.setValueAtTime(0.03,x+st*0.55); x+=st; } }
+  g.setValueAtTime(1,x); DJ.stut=T; djCredit('stutter',10,'STUTTER'); }
+/* Backspace: cut, spin it back, and bring it in again from the top of the drop */
+function djRewind(){ startAudio(); if (DJ.back>0) return; const now=nowT(), b=beatAt(now), back=Math.ceil((b+2.4*CLK.bpm/60)/4)*4;
+  DJ.rew=T; DJ.back=back; SONG.drop=back;
+  if (AC&&DJG){ const t=AC.currentTime, g=DJG.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value,t); g.linearRampToValueAtTime(0,t+0.35);
+    DJF.frequency.cancelScheduledValues(t); DJF.frequency.setValueAtTime(cutHz(DJ.cut),t); DJF.frequency.exponentialRampToValueAtTime(300,t+0.35);
+    const tb=t+(back-b)*60/CLK.bpm; g.setValueAtTime(0,tb-0.01); g.linearRampToValueAtTime(1,tb); DJF.frequency.setValueAtTime(cutHz(DJ.cut),tb);
+    sfx(rewindFx); }
+  djCredit('rewind',40,'REWIND!'); trophy('rewind'); hype(15); }
+function rewindFx(){ const t=AC.currentTime, d=1.1, g=AC.createGain(); g.connect(TONE); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.16,t+0.03); g.gain.setValueAtTime(0.16,t+d-0.15); g.gain.linearRampToValueAtTime(0.0001,t+d);
+  const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.4; bp.connect(g); const o=AC.createOscillator(); o.type='sawtooth'; o.connect(bp);
+  const N=64, cv=new Float32Array(N), bc=new Float32Array(N); for (let i=0;i<N;i++){ const u=i/(N-1); cv[i]=90+700*(1-u)*(0.55+0.45*sin(u*TAU*7)); bc[i]=cv[i]*2.2; }
+  o.frequency.setValueCurveAtTime(cv,t,d); bp.frequency.setValueCurveAtTime(bc,t,d); o.start(t); o.stop(t+d+0.05);
+  const ng=AC.createGain(); ng.gain.value=0.3; ng.connect(bp); noise(t,d,ng); }
+function djTick(){
+  if (T-DJ.sweepT<16){ const k=(CLK.B-DJ.sweepB)/4; if (k>=1){ DJ.sweepT=-99; djSetCut(1); } else djSetCut(1-0.85*sin(PI*clamp(k,0,1))); }
+  if (DJ.back>0){ const b=CLK.B;
+    if (b<DJ.back && floor(T*2.5)!==DJ.pt){ DJ.pt=floor(T*2.5); const p=pick(CROWD); POPS.push({txt:pick(['WHEEL UP!!','REWIND!','PULL UP!','BRAP BRAP','ONE MORE TIME!','AGAIN!!']),x:p.x,y:p.h+1,z:p.z,age:0,life:1.4,m:NH(floor(rnd()*12))}); }
+    if (b>=DJ.back){ DJ.back=-1; sfx(airhorn); confetti(80,false); hype(20); toast('WHEEL UP!! ONE MORE TIME',floor(rnd()*12)); } } }
+const djRewinding=()=>DJ.back>0;
+/* the deck: a small rack on the left edge, the slider drags across the whole screen */
+function djHud(){ if (hudHidden || panelOpen() || narrow() || TOUR.mode || SAVER.on) return;
+  const c=1, r0=max(4,floor(ROWS/2)-4), hue=HUE0+(floor(CLK.B/2)%12), w=16;
+  hpush(r0,c,'-- DJ DECK --',hue,1);
+  const btn=(r,txt,act,id,on)=>{ const hot=hoverBtn&&hoverBtn.label===id; hpush(r,c,txt,hot?42:on?NH(floor(T*8)):47,hot||on?1:0.85); BTN.push({r,c0:c,c1:c+txt.length-1,act,label:id}); };
+  btn(r0+1,'[Q] FILTER SWEEP',djSweep,'dj:sweep',T-DJ.sweepT<4*60/CLK.bpm);
+  const n=w-2, f=Math.round(DJ.cut*n); let bar=''; for (let i=0;i<n;i++) bar+=i<f?'=':'.';
+  const sl='['+bar+']', hot=(hoverBtn&&hoverBtn.label==='dj:slider')||DJ.drag; hpush(r0+2,c,sl,hot?42:DJ.cut<0.98?NH(3):40,1); hpush(r0+2,c+1+max(0,f-1),'|',41,1);
+  BTN.push({r:r0+2,c0:c,c1:c+sl.length-1,act:()=>{},label:'dj:slider'});
+  hpush(r0+3,c,'drag: filter',40,0.55);
+  btn(r0+4,'[W] ECHO THROW',djEcho,'dj:echo',T-DJ.echo<1);
+  btn(r0+5,'[D] STUTTER',djStutter,'dj:stut',T-DJ.stut<1);
+  btn(r0+6,'[BKSP] REWIND',djRewind,'dj:rew',djRewinding()); }
+
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 function render(){
@@ -2740,7 +2805,7 @@ addEventListener('pointerdown',e=>{ startAudio(); vibeInput(); if (saverInput())
   if (PTRS.size===2){ const ps=pinchState(); PINCH={d0:ps.d,y0:ps.my,z0:camZoom,b0:CLK.bpm}; downAt=null; return; }
   if (PTRS.size>2) return;
   downAt={x:e.clientX,y:e.clientY,yaw:userYaw,pitch:userPitch,moved:false,t0:performance.now(),touch:e.pointerType==='touch'};
-  if (!panelOpen()){ const [c,r]=cellAt(e); if (!btnAt(c,r)) downAt.crit=critAt(c,r); } });
+  if (!panelOpen()){ const [c,r]=cellAt(e), b=btnAt(c,r); if (b&&b.label==='dj:slider'){ DJ.drag=true; DJ.sweepT=-99; djSetCut(e.clientX/innerWidth); } else if (!b) downAt.crit=critAt(c,r); } });
 const ptrEnd=e=>{ PTRS.delete(e.pointerId); if (PTRS.size<2 && PINCH){ PINCH=null; downAt=null; } };
 addEventListener('pointercancel',e=>{ ptrEnd(e); downAt=null; if (GRAB){ CRIT[GRAB.i].held=false; CRIT[GRAB.i].slide={x:GRAB.x,y:GRAB.y,t0:T}; GRAB=null; } });
 addEventListener('pointermove',e=>{
@@ -2749,6 +2814,7 @@ addEventListener('pointermove',e=>{
   if (PTRS.has(e.pointerId)) PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if (PINCH && PTRS.size===2){ const ps=pinchState(); camZoom=clamp(PINCH.z0*PINCH.d0/ps.d,0.55,1.8);
     const nb=clamp(PINCH.b0+Math.round((PINCH.y0-ps.my)/14)*2,80,250); if (nb!==CLK.bpm) setBpm(nb); return; }
+  if (DJ.drag){ djSetCut(e.clientX/innerWidth); return; }
   if (downAt){ const dx=e.clientX-downAt.x, dy=e.clientY-downAt.y; if (abs(dx)+abs(dy)>6) downAt.moved=true;
     if (downAt.moved && downAt.crit>=0){ if (!GRAB && !grabStart(downAt.crit)) downAt.crit=-1; else grabMove(e); }
     else if (downAt.moved){ if (TOUR.mode) stopTour(); userYaw=downAt.yaw-dx*0.006; userPitch=clamp(downAt.pitch+dy*0.004,-0.1,0.9); lastDrag=T; } }
@@ -2758,6 +2824,7 @@ addEventListener('pointerup',e=>{
   if (SAVER.swallow){ SAVER.swallow=false; downAt=null; PTRS.delete(e.pointerId); return; }
   startAudio(); const wasPinch=!!PINCH; ptrEnd(e); if (wasPinch) return;
   if (GRAB){ grabEnd(e); downAt=null; return; }
+  if (DJ.drag){ DJ.drag=false; if (DJ.cut>0.93) djSetCut(1); else djCredit('sweep',10,'FILTER RIDE'); downAt=null; return; }
   if (downAt && !downAt.moved){ const [c,r]=cellAt(e), longP=downAt.touch && performance.now()-downAt.t0>450;
     const b=btnAt(c,r)||(downAt.touch?(btnAt(c,r-1)||btnAt(c,r+1)):null);
     if (b) b.act();
@@ -2777,7 +2844,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver();
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver(); else if (k==='q') djSweep(); else if (k==='w') djEcho(); else if (k==='d') djStutter(); else if (k==='backspace'){ e.preventDefault(); djRewind(); }
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
   else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showMenu) toggleMenu(); else if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
