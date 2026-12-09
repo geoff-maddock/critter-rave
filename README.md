@@ -2,7 +2,7 @@
 
 An interactive ASCII rave in a single HTML file. A crew of twelve animals dances under lasers, fog and strobes to chiptune music that changes style with the tempo, from dub at 82 BPM up to speedcore.
 
-Open `index.html` in a browser and click anywhere to start the sound.
+**Play it:** https://geoff-maddock.github.io/critter-rave/ (or open `index.html` in a browser). Click anywhere to start the sound.
 
 ## What's in it
 
