@@ -1,0 +1,30 @@
+# critter.rave
+
+An interactive ASCII rave in a single HTML file. A crew of twelve animals dances under lasers, fog and strobes to chiptune music that changes style with the tempo, from dub at 82 BPM up to speedcore.
+
+Open `index.html` in a browser and click anywhere to start the sound.
+
+## What's in it
+
+- **Crew:** 12 animals, three on stage at a time. Click one to swap it.
+- **Music:** chiptune tracks generated live with WebAudio. The genre follows the tempo: dub, house, techno, dubstep, hardstyle, jungle, gabber, breakcore and speedcore.
+- **Scenes:** 9 one-press scene changes that set the tempo, crew, colours, lights and tone together, with slogans on screen. **B** goes back to the base scene.
+- **Flybys:** clickable things that cross the screen, each with its own effect.
+- **Secret songs:** each tempo hides two extra songs, unlocked with special moves. The **?** help panel has the hints.
+- **Colour palettes:** **K** cycles through 14.
+- **The party:** a panel for the Baseck / Xanopticon night at Collapse.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| `?` | Help |
+| `H` | Hide or show the controls |
+| `V` / `Shift+V` | Next or previous scene |
+| `B` | Back to base |
+| `K` / `Shift+K` | Next or previous colour palette |
+| `N` | Next unlocked song |
+| `P` | Send a flyby |
+| `Esc` | Close panels |
+
+No build step and no dependencies: everything is in `index.html`.
