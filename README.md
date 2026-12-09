@@ -24,6 +24,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 - **Screensaver:** leave it alone for two minutes (or press **Z**) and the controls hide, the camera tour loops, and the rave drifts through scenes, crew swaps and flybys on its own. Any key, click or real mouse move brings you back, and that first input only wakes it. Nothing that happens while it runs counts toward vibes or trophies.
 - **Grab and throw critters:** drag a critter along the stage and drop it on another spot to swap places. Fling it down off the front of the stage (or drop it over the crowd) for a STAGE DIVE: it flies into the pit, the crowd throws their arms up and passes it overhead, then tosses it back onstage. Two trophies: MUSICAL CHAIRS and STAGE DIVER.
 - **DJ moves:** a DJ deck on the left edge. **Q** sweeps a filter down and back up over four beats, or press the slider and drag anywhere across the screen to ride the filter yourself. **W** throws the next beat into an echo while the mix dips, **D** stutters the mix in 16ths then 32nds, and **Backspace** is the REWIND: the tune cuts with a wiki-wiki spin-back, the crowd throws its hands up shouting WHEEL UP, and it comes back in at the top of the drop with an airhorn. On a phone they're in the MENU.
+- **Dance battles:** press **shift+B** (or pick it in the MENU) to pit the left critter (you) against the right one. After a countdown there are four 2-bar turns, rival first. On your turns, click your critter on the beat to change moves: PERFECT, GOOD and stylish OFFBEAT hits score, a move you haven't used this turn adds a NEW MOVE bonus, and tapping faster than the beat costs you. The crowd cheers each round, leans toward whoever is ahead, and picks the winner. The rival gets better every time you beat it. Four trophies, including FLAWLESS.
 - **The crowd:** a crowd meter at the bottom left fills with everything you do and cools off over time. Fill it for **PEAK TIME** (16 seconds of double points, confetti and a crowd surfer); let it drain and the crowd yawns, checks their phones and drifts away. Every so often someone shouts a request ("MORE FOG!", "WE WANT THE DUCK", "TAKE US TO THE BEACH!", "PLAY SOMETHING SAD") with a hint and a timer: do it for a bonus, ignore it and get booed. The crowd only runs while scoring is on, and sits at a calm middle during the tour or with the controls hidden.
 - **The party:** a panel for the Baseck / Xanopticon night at Collapse.
 
@@ -46,6 +47,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 | `Z` | Screensaver (also starts after 2 idle minutes) |
 | `Q` `W` `D` | DJ: filter sweep, echo throw, stutter |
 | `Backspace` | DJ: rewind (wheel up!) |
+| `Shift+B` | Dance battle |
 | `J` | Critter instruments on or off |
 | `A` | Trophy cabinet and score |
 | `Shift+A` | Turn scoring on or off |

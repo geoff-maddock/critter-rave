@@ -1209,7 +1209,7 @@ function updateChars(dt){
     const tx=c.bx, ty=0, tz=c.bz+0.4; let ax=tx-S.x, ay=ty-S.y, az=tz-S.z; const L=sqrt(ax*ax+ay*ay+az*az);
     S.ax=ax/L; S.ay=ay/L; S.az=az/L; S.len=L; S.hue=c.hue; S.tx=tx; S.tz=tz; }
 }
-function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); beatJudge(i); } shout(c); }
+function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); if (BATTLE) battleTap(i); else beatJudge(i); } shout(c); }
 /* swapping critters in and out */
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
@@ -1481,7 +1481,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick();
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -1961,7 +1961,7 @@ function drawOverlays(){
     for (let e=0;e<3;e++){ const E=em[e]; for (let i=0;i<3;i++){ const ph=B*PI/4*(e===1?-1:1)*(1+3*bk)+i*0.55+e;
       line3(E[0],E[1],E[2],E[0]*0.3+10*(1-0.75*bk)*sin(ph),-1.2+3.5*(0.5+0.5*sin(ph*0.7+i)),7.5,HUE0+((hue+(e===2?6:0))%12),0.95); }
       text3('O',E[0],E[1],E[2],HUE0+hue,1); } }
-  drawPyro(); drawEvents();
+  drawPyro(); drawEvents(); drawBattle();
   GLOWON=1;
   /* glowstick trails */
   for (const p of TRAIL){ const age=T-p.t; if (age>p.L) continue; const f=1-age/p.L; const q=proj(p.x,p.y,p.z);
@@ -1986,7 +1986,7 @@ function drawOverlays(){
   for (const p of CROWD){ const vis=clamp((thr-p.ph)*12,0,1); if (vis<=0) continue;
     const bob=(PK?0.5:SEC===2?0.32:HE<20?0.04:HE>70?0.22:0.15)*abs(sin(PI*(B+p.ph*0.25)));
     let ty=p.type; if (PK||SEC===2||(SEC===1&&buildK>0.6)||(HE>70&&p.ph<0.5&&(floor(B)&1))) ty=0; else if (HE<20) ty=3; else if (p.type===3 && (floor(B+p.ph*4)&1)) ty=0;
-    { const dx=diveX(); if ((dx!==null && abs(p.x-dx)<2.2) || djRewinding()) ty=0; }
+    { const dx=diveX(); if ((dx!==null && abs(p.x-dx)<2.2) || djRewinding() || (BATTLE && BATTLE.lean && Math.sign(p.x)===BATTLE.lean && (floor(B+p.ph*2)&1))) ty=0; }
     sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8*vis);
     if ((p.phone||(HE<20&&p.ph<0.5)) && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
   if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
@@ -2073,7 +2073,7 @@ const HELPCOLS=[
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
-  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],[''],
+  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],['shift+B','DANCE BATTLE vs the right critter'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
@@ -2154,7 +2154,7 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud(); djHud();
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud(); djHud(); if (!hudHidden) battleHud(R2+1);
   if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B); else if (showMenu) menuPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
 }
@@ -2205,7 +2205,8 @@ const TROPHIES=[
   ['event1','WHAT JUST HAPPENED',30,'see a random event (Y)'], ['events5','EXPECT THE UNEXPECTED',250,'see all 5 random events'],
   ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs'], ['share','INFLUENCER',25,'share a link to your rave (U)'],
   ['swap','MUSICAL CHAIRS',20,'drag a critter onto another spot'], ['stagedive','STAGE DIVER',75,'fling a critter into the crowd'],
-  ['rewind','WHEEL UP',50,'rewind the tune (backspace)'], ['djall','SELECTA',120,'use all four DJ moves']];
+  ['rewind','WHEEL UP',50,'rewind the tune (backspace)'], ['djall','SELECTA',120,'use all four DJ moves'],
+  ['battle1','CHALLENGER',20,'start a dance battle (shift+B)'], ['battlewin','BATTLE CHAMP',100,'win a dance battle'], ['battle3','UNDEFEATED',200,'win 3 battles in a row'], ['flawless','FLAWLESS',150,'win a battle with every move perfect (6+)']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2537,7 +2538,7 @@ function dockHud(){ if (!narrow() || hudHidden) return;
 /* MENU: every control as a big row */
 function menuItems(){ const items=[]; CTLGROUPS().forEach(g=>g.forEach(it=>items.push(it)));
   return items.concat([['V','next scene',()=>nextScene(1)],['B','back to base scene',baseScene],['X','shuffle the crew',shuffleCrew],['Y','random event now',randomEvent],
-    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['Q','DJ: filter sweep',djSweep],['W','DJ: echo throw',djEcho],['D','DJ: stutter',djStutter],['BKSP','DJ: rewind',djRewind],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
+    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['Q','DJ: filter sweep',djSweep],['W','DJ: echo throw',djEcho],['D','DJ: stutter',djStutter],['BKSP','DJ: rewind',djRewind],['shift+B','dance battle',startBattle],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
 function menuPanel(B){ const items=menuItems(), cw=30, nc=COLS>=cw*2+6?2:1, per=Math.ceil(items.length/nc);
   const W=min(COLS-2,nc*cw+4), H=min(ROWS-4,per+4), c0=max(0,floor((COLS-W)/2)), r0=max(2,floor((ROWS-H)/2));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1}; const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2709,6 +2710,62 @@ function djHud(){ if (hudHidden || panelOpen() || narrow() || TOUR.mode || SAVER
   btn(r0+5,'[D] STUTTER',djStutter,'dj:stut',T-DJ.stut<1);
   btn(r0+6,'[BKSP] REWIND',djRewind,'dj:rew',djRewinding()); }
 
+/* ======================================================================
+   DANCE BATTLES (shift+B): the left critter (you) against the right one
+   (the rival). Four 2-bar turns, rival first. On your turn click your
+   critter on the beat to change moves: timing and variety score points,
+   spamming doesn't. The crowd cheers each turn and picks the winner.
+   ====================================================================== */
+let BATTLE=null; const BWINS={row:0,total:0};
+function beatQuality(){ const lat=audioOn?(AC.outputLatency||0)+(AC.baseLatency||0):0, b=beatAt(nowT()-lat), bms=60000/CLK.bpm;
+  const ms=abs(b-Math.round(b))*bms, half=abs(fract(b)-0.5)*bms, pw=min(70,bms*0.18), gw=min(140,bms*0.3);
+  return ms<=pw?'perfect':ms<=gw?'good':(CLK.bpm<150&&half<=pw)?'offbeat':'sloppy'; }
+const BPTS={perfect:30,good:15,offbeat:20,sloppy:-10};
+function startBattle(){ startAudio(); if (BATTLE || SAVER.on) return; if (showMenu) toggleMenu();
+  const S=Math.ceil(CLK.B/4)*4+4; BATTLE={S,you:0,riv:2,sc:[0,0],turn:-1,tsc:[],used:{},lastTap:-9,taps:0,perf:0,lb:-1,skill:clamp(0.55+0.06*BWINS.row,0.55,0.85),lean:0};
+  toast('DANCE BATTLE!  '+CRIT[0].name+' (YOU) vs '+CRIT[2].name+'  -  click '+CRIT[0].name+' on the beat during your turns',5);
+  sfx(airhorn); hype(10); }
+const bTurn=b=>BATTLE?floor((b-BATTLE.S)/8):-2;          // 0..3 while fighting
+const bOwner=t=>t%2===0?'riv':'you';
+function bAdd(side,pts,lab,i,m){ const B2=BATTLE; B2.sc[side==='you'?0:1]+=pts; B2.tsc[B2.turn]=(B2.tsc[B2.turn]||0)+pts;
+  const c=CRIT[B2[side]], h=headWorld(c,(c.tagDy||1.1)+0.7); POPS.push({txt:lab+(pts>0?' +'+pts:pts<0?' '+pts:''),x:h[0],y:h[1],z:h[2],age:0,life:1.2,m});
+  if (pts>=30 || pts<0){ const p=pick(CROWD.filter(q=>pts<0||Math.sign(q.x)===Math.sign(c.px))||CROWD); if (p) POPS.push({txt:pts<0?pick(['OOF','BOOO','YIKES']):pick(['OOOH!','GET IT!','SHEESH','CLEAN!']),x:p.x,y:p.h+0.9,z:p.z,age:0,life:1.2,m:NH(floor(rnd()*12))}); } }
+/* your tap (called from nextMove) */
+function battleTap(i){ const B2=BATTLE; if (!B2 || i!==B2.you) return; const t=bTurn(CLK.B); if (t<0||t>3||bOwner(t)!=='you') return;
+  const c=CRIT[i], q=beatQuality(), fast=CLK.B-B2.lastTap<0.7; B2.lastTap=CLK.B; B2.taps++; if (q==='perfect') B2.perf++;
+  let pts=fast?-15:BPTS[q], lab=fast?'TOO FAST':q.toUpperCase();
+  const key=t+':'+c.mi; if (!fast && q!=='sloppy' && !B2.used[key]){ B2.used[key]=1; pts+=15; lab+=' NEW MOVE'; }
+  bAdd('you',pts,lab,i,pts>0?NH(floor(T*8)):40); if (pts>0) hype(2); }
+/* the rival dances on the beat, a little less reliably than a pro */
+function rivalBeat(t){ const B2=BATTLE; if (rnd()>B2.skill) return; const r=rnd(), q=r<0.55?'perfect':r<0.85?'good':'sloppy', c=CRIT[B2.riv];
+  nextMove(B2.riv,true); let pts=BPTS[q], lab=q.toUpperCase(); const key='r'+t+':'+c.mi; if (q!=='sloppy' && !B2.used[key]){ B2.used[key]=1; pts+=15; }
+  bAdd('riv',pts,lab,B2.riv,pts>0?NH(c.tagHue):40); }
+function endTurn(t){ const B2=BATTLE, who=bOwner(t), s=B2.tsc[t]||0, nm=CRIT[B2[who]].name;
+  hype(clamp(Math.round(s/15),-5,20)); B2.lean=Math.sign(B2.sc[0]-B2.sc[1])*Math.sign(CRIT[B2.you].px||-1);
+  toast('ROUND '+(t+1)+': '+nm+' scores '+s+(s>=150?'  - THE CROWD GOES WILD':s<40?'  - crickets':''),who==='you'?3:9);
+  if (t<3) POPS.push({txt:bOwner(t+1)==='you'?'YOUR TURN!':'RIVAL\'S TURN',x:CRIT[B2[bOwner(t+1)]].px,y:4.2,z:0.5,age:0,life:2,m:41}); }
+function endBattle(){ const B2=BATTLE; BATTLE=null; const [a,b]=B2.sc, win=a>b, you=CRIT[B2.you], riv=CRIT[B2.riv];
+  trophy('battle1');
+  if (win){ BWINS.row++; BWINS.total++; toast('YOU WIN THE BATTLE!  '+a+' - '+b+'   the crowd chose '+you.name,3); vibes(200,'BATTLE WON',true); confetti(120,true); sfx(airhorn); hype(25); trophy('battlewin');
+    if (BWINS.row>=3) trophy('battle3'); if (B2.taps>=6 && B2.perf===B2.taps) trophy('flawless'); you.hopB=CLK.B; you.hopBig=true; }
+  else { BWINS.row=0; toast((a===b?'A DRAW?!  the crowd shrugs':'THE CROWD CHOSE '+riv.name+'  ('+b+' - '+a+')')+'   shift+B for a rematch',0); riv.hopB=CLK.B; riv.hopBig=true; } }
+function battleTick(){ const B2=BATTLE; if (!B2) return; const b=CLK.B, bi=floor(b);
+  if (bi!==B2.lb){ B2.lb=bi; const t=bTurn(b);
+    if (b<B2.S && B2.S-bi<=3){ const n=B2.S-bi; POPS.push({txt:String(n),x:0,y:3.6,z:0.5,age:0,life:0.9,m:41}); }
+    if (t>=0 && t<=3 && t!==B2.turn){ if (B2.turn>=0) endTurn(B2.turn); B2.turn=t; if (t===0) POPS.push({txt:'BATTLE!',x:0,y:3.6,z:0.5,age:0,life:1.2,m:NH(floor(T*8))}); }
+    if (t>=0 && t<=3 && bOwner(t)==='riv' && bi>=B2.S) rivalBeat(t);
+    if (t>3){ endTurn(3); endBattle(); } } }
+/* name tags over the fighters and the score bar */
+function drawBattle(){ const B2=BATTLE; if (!B2) return; const t=bTurn(CLK.B);
+  for (const side of ['you','riv']){ const c=CRIT[B2[side]], on=t>=0&&bOwner(t)===side, h=headWorld(c,(c.tagDy||1.1)+1.25);
+    text3(side==='you'?(on?'>> YOU <<':'YOU'):(on?'>> RIVAL <<':'RIVAL'),h[0],h[1],h[2],on?NH(floor(T*8)):40,on?1:0.6,0); } }
+function battleHud(row){ const B2=BATTLE; if (!B2 || panelOpen()) return; const t=bTurn(CLK.B), [a,b]=B2.sc, w=20, tot=max(1,abs(a)+abs(b)), f=Math.round(w*clamp((a-b)/tot*0.5+0.5,0,1));
+  let bar=''; for (let i=0;i<w;i++) bar+=i<f?'#':'=';
+  const left=t<0?'GET READY... '+max(1,Math.ceil(B2.S-CLK.B)):t>3?'':(bOwner(t)==='you'?'YOUR TURN: click '+CRIT[B2.you].name+' on the beat':'RIVAL\'S TURN: watch '+CRIT[B2.riv].name)+'   '+Math.ceil(B2.S+8*(t+1)-CLK.B)+' beats';
+  const s='DANCE BATTLE  '+CRIT[B2.you].name+' '+a+' ['+bar+'] '+b+' '+CRIT[B2.riv].name+'   round '+max(1,min(4,t+1))+'/4   '+left;
+  const sh='BATTLE you '+a+' ['+bar.slice(0,10)+'] '+b+' rival  '+(t<0?'ready':t>3?'':bOwner(t)==='you'?'YOUR TURN: tap '+CRIT[B2.you].name:'rival turn'), out=s.length>COLS-2?sh:s;
+  const c=max(0,floor((COLS-out.length)/2)); hpush(row,c,out,t>=0&&bOwner(t)==='you'?NH(floor(T*6)):41,1); }
+
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 function render(){
@@ -2844,7 +2901,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b') baseScene(); else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver(); else if (k==='q') djSweep(); else if (k==='w') djEcho(); else if (k==='d') djStutter(); else if (k==='backspace'){ e.preventDefault(); djRewind(); }
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b'){ if (e.shiftKey) startBattle(); else baseScene(); } else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver(); else if (k==='q') djSweep(); else if (k==='w') djEcho(); else if (k==='d') djStutter(); else if (k==='backspace'){ e.preventDefault(); djRewind(); }
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
   else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showMenu) toggleMenu(); else if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
