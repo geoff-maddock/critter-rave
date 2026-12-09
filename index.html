@@ -1183,6 +1183,7 @@ function updateChars(dt){
       if (c.hang<1){ py=mix(1.6,4.58,sm(c.hang)); roll=PI*sm((c.hang-0.2)/0.6); }
       else { roll=PI+0.13*c.swingAmp*sin(PI*b/2); px=c.x0-1.52*sin(roll); py=6.1+1.52*cos(roll); } }
     else if (c.lie>0){ const k=sm(c.lie); roll=PI/2*k; py=mix(1.6,0.55,k); }
+    const hk=b-(c.hopB===undefined?-9:c.hopB); if (hk>=0 && hk<1){ py+=0.55*sin(PI*hk)*(c.hopBig?1.4:1); yaw+=TAU*sm(hk)*(c.hopBig?2:1); }
     c.yaw=yaw; c.roll=roll; c.px=px; c.py=py; c.pz=0; c.cy=cos(yaw); c.sy=sin(yaw); c.cr=cos(roll); c.sr=sin(roll);
     buildBody(c,s,b);
     toWorld(c,setv3(TMP2,s[S_HX],1.8+s[S_RY],0),TMP); c.bx=TMP[0]; c.by=TMP[1]; c.bz=TMP[2];
@@ -1200,7 +1201,7 @@ function updateChars(dt){
     const tx=c.bx, ty=0, tz=c.bz+0.4; let ax=tx-S.x, ay=ty-S.y, az=tz-S.z; const L=sqrt(ax*ax+ay*ay+az*az);
     S.ax=ax/L; S.ay=ay/L; S.az=az/L; S.len=L; S.hue=c.hue; S.tx=tx; S.tz=tz; }
 }
-function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); } shout(c); }
+function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); beatJudge(i); } shout(c); }
 /* swapping critters in and out */
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
@@ -2059,7 +2060,7 @@ const HELPCOLS=[
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','the band: each critter plays its own part'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['R','replay the intro'],[''],
-  ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],[''],
+  ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
@@ -2130,7 +2131,7 @@ function hudText(){
    Trophies and your best score are kept between visits where storage works.
    ====================================================================== */
 const VIBE={on:true,score:0,best:0,combo:1,lastT:-99,fx:[],rank:0,got:{},moves:{},crews:{},places:{},scenes:{},flys:{},pals:{},
-  cnt:{drop:0,move:0,stick:0,shuffle:0,fly:{}},taps:[],sticks:0,shuffles:0,ducks:0,litterT:-99,bpmHist:[],inputT:0,idled:false,crewKey:'',envName:'',sceneName:'',init:false};
+  cnt:{perfect:0,drop:0,move:0,stick:0,shuffle:0,fly:{}},taps:[],sticks:0,shuffles:0,ducks:0,litterT:-99,bpmHist:[],inputT:0,idled:false,crewKey:'',envName:'',sceneName:'',init:false};
 const RANKS=[[0,'WALLFLOWER'],[300,'HEAD NODDER'],[1000,'TWO-STEPPER'],[2500,'GLOWSTICK WIZARD'],[5000,'PEAK TIME LEGEND'],
   [9000,'CERTIFIED NAN-RAVER'],[15000,'GOD OF THE DANCEFLOOR'],[25000,'ONE WITH THE SUBWOOFER'],[40000,'ASCENDED BEYOND BPM']];
 const COMBOS=[
@@ -2164,7 +2165,9 @@ const TROPHIES=[
   ['peak','PEAK TIME',200,'fill the crowd meter all the way'], ['peak3','ABSOLUTE PANDEMONIUM',600,'hit peak time 3 times'],
   ['dead','CLEARED THE ROOM',-20,'bore the crowd to death'], ['req1','CROWD PLEASER',50,'do what the crowd shouts for'],
   ['req10','PEOPLE PLEASER',400,'do 10 crowd requests'], ['reqfast','LIGHTNING DJ',150,'do a crowd request in under 3 seconds'],
-  ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row'], ['band','SUPERGROUP',300,'hear all 12 critters play their instruments']];
+  ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row'], ['band','SUPERGROUP',300,'hear all 12 critters play their instruments'],
+  ['beat1','ON THE ONE',30,'click a critter right on the beat'], ['streak5','METRONOME',150,'5 perfect beats in a row'],
+  ['streak10','HUMAN DRUM MACHINE',400,'10 perfect beats in a row'], ['sloppy10','TWO LEFT FEET',-10,'miss the beat 10 times']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2276,6 +2279,7 @@ function reqList(){
   const d0=c.drop; L.push(['DROP IT!!!','SPACE',()=>c.drop>d0]);
   const m0=c.move; L.push(['DANCE, YOU COWARDS','click the critters',()=>c.move>=m0+6]);
   const s0=c.stick; L.push(['GLOWSTICKS!! THROW THEM AT US','click the floor',()=>c.stick>=s0+3]);
+  const pf0=c.perfect; L.push(['DANCE ON THE BEAT!!','click a critter right on the beat',()=>c.perfect>=pf0+3,25]);
   const sh0=c.shuffle; L.push(['SURPRISE ME','X',()=>c.shuffle>sh0]);
   const p0=PALSEL; L.push(['IT\'S TOO BEIGE IN HERE','K',()=>PALSEL!==p0]);
   const want=pick(ROSTER.map(r=>r.name).filter(n=>!on(n)));
@@ -2335,11 +2339,30 @@ function hypeHud(){ if (!VIBE.on || hudHidden || panelOpen()) return; const E=HY
     hpush(r,8+i,i<n?'#':'.',i<n?m:40,i<n?1:0.4); }
   const lab=pk?'!!! PEAK TIME x2 !!! '+Math.ceil(HYPE.peak-T)+'s':E<15?'DEAD':E<35?'BORED':E<60?'VIBING':E<85?'HYPED':'FERAL';
   hpush(r,28,'] '+lab,pk?NH(floor(T*10)):41,1);
+  { const bc=31+lab.length+3, bb=floor(CLK.B), fl=fract(CLK.B)<0.18; hpush(r,bc,'BEAT',41,0.9);
+    for (let k=0;k<4;k++){ const on=(((bb%4)+4)%4)===k; hpush(r,bc+5+k*2,on?(fl?'@':'o'):'.',on?(fl?NH(floor(T*8)):47):40,on?1:0.4); }
+    if (BEAT.streak>1) hpush(r,bc+14,'streak '+BEAT.streak,NH(floor(T*6)),1); }
   const q=HYPE.req; if (!q || TOUR.mode) return;
   const left=max(0,q.dur-(T-q.t0)), w=max(20,COLS-54); let c=1;
   const seg=[['THE CROWD WANTS: ',41,1],['"'+q.txt+'"',NH(floor(T*6)),1],['  ('+q.hint+')  ',40,0.75],
     ['|'.repeat(Math.ceil(left/q.dur*10)).padEnd(10,'.')+' '+Math.ceil(left)+'s',left<5&&(floor(T*4)&1)?NH(0):47,1]];
   for (const [s,m,l] of seg){ if (c>=w) break; const t=s.slice(0,w-c); hpush(r-1,c,t,m,l); c+=t.length; } }
+
+/* ---------------- DANCE ON THE BEAT: critter clicks are judged against what you hear ---------------- */
+const BEAT={streak:0,best:0,sloppy:0};
+function beatJudge(i){ if (!VIBE.on) return; const c=CRIT[i]; if (!c) return;
+  const lat=audioOn?(AC.outputLatency||0)+(AC.baseLatency||0):0, b=beatAt(nowT()-lat), bms=60000/CLK.bpm;
+  const ms=abs(b-Math.round(b))*bms, half=abs(fract(b)-0.5)*bms, pw=min(70,bms*0.18), gw=min(140,bms*0.3);
+  let lab, m, pts=0;
+  if (ms<=pw){ BEAT.streak++; VIBE.cnt.perfect++; c.hopB=CLK.B; c.hopBig=BEAT.streak>=5;
+    pts=10+5*min(BEAT.streak,10); lab=BEAT.streak>1?'PERFECT x'+BEAT.streak:'PERFECT!'; m=NH(floor(T*8));
+    trophy('beat1'); if (BEAT.streak>=5) trophy('streak5'); if (BEAT.streak>=10) trophy('streak10'); }
+  else if (ms<=gw){ lab='GOOD'; m=47; pts=5; }
+  else if (CLK.bpm<150 && half<=pw){ lab='OFFBEAT (STYLISH)'; m=NH(3); pts=8; }
+  else { lab=pick(['SLOPPY','OFF BEAT','ARRHYTHMIC','NICE TRY','WOBBLY','WHAT WAS THAT']); m=40; BEAT.streak=0; if (++BEAT.sloppy>=10) trophy('sloppy10'); }
+  BEAT.best=max(BEAT.best,BEAT.streak);
+  const h=headWorld(c,(c.tagDy||1.1)+0.7); POPS.push({txt:lab,x:h[0],y:h[1],z:h[2],age:0,life:1.2,m});
+  if (pts) vibes(pts,lab); }
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
