@@ -1129,7 +1129,7 @@ let showEvent=false, evT=0, PANEL=null, showCrew=false;
 const EVLINKS=[['mnmlevents.com/baseck','https://mnmlevents.com/baseck'],['collapsepgh.com','https://collapsepgh.com']];
 function openURL(u){ const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); }
 let showHelp=false, hudHidden=false, hideT=-99, lastMoveT=-99;
-const panelOpen=()=>showEvent||showCrew||showHelp||showTrophy||showMenu;
+const panelOpen=()=>showEvent||showCrew||showHelp||showTrophy||showMenu||!!NCARD;
 function toggleCrew(){ showCrew=!showCrew; if (showCrew){ showEvent=false; showHelp=false; showTrophy=false; } }
 function toggleHelp(){ showHelp=!showHelp; if (showHelp){ showEvent=false; showCrew=false; showTrophy=false; } }
 function toggleHud(){ hudHidden=!hudHidden; hideT=T; if (hudHidden){ showHelp=false; showCrew=false; if (showEvent) toggleEvent(); } }
@@ -1184,7 +1184,7 @@ function updateChars(dt){
     const s=c.spec;
     if (c.canHang && c.hang>0.001 && c.hang<0.999){ const y0=c.d.hipY+c.d.torso, f=sin(TAU*b*2);
       setv(s,S_HL,-0.95,y0+0.55*f,-0.05); setv(s,S_HRt,0.95,y0+0.55*f,-0.05); }
-    dropOverlay(c,s,b);
+    dropOverlay(c,s,b); hi5Overlay(c,s,b);
     let yaw=c.baseYaw+s[S_YAW], roll=0, px=c.x0, py=1.6;
     if (c.canHang && c.hang>0){
       if (c.hang<1){ py=mix(1.6,4.58,sm(c.hang)); roll=PI*sm((c.hang-0.2)/0.6); }
@@ -1209,7 +1209,7 @@ function updateChars(dt){
     const tx=c.bx, ty=0, tz=c.bz+0.4; let ax=tx-S.x, ay=ty-S.y, az=tz-S.z; const L=sqrt(ax*ax+ay*ay+az*az);
     S.ax=ax/L; S.ay=ay/L; S.az=az/L; S.len=L; S.hue=c.hue; S.tx=tx; S.tz=tz; }
 }
-function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); if (BATTLE) battleTap(i); else beatJudge(i); } shout(c); }
+function nextMove(i,auto){ const c=CRIT[i], mv=movesOf(c); c.prevMv=mv[c.mi]; c.prevStart=c.moveStart; c.mi=(c.mi+1)%mv.length; c.moveStart=CLK.B; if (!auto){ c.lastTouch=T; crewTap(i); vibeMove(i); if (BATTLE) battleTap(i); else beatJudge(i); syncCheck(i); } shout(c); }
 /* swapping critters in and out */
 function setSlot(i,ri){ const j=SLOT.indexOf(ri); if (j===i) return;
   if (j>=0){ SLOT[j]=SLOT[i]; CRIT[j]=spawn(SLOT[j],j); poof(j); }
@@ -1481,7 +1481,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick(); nightTick(dt); syncTick();
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -1730,12 +1730,13 @@ const SETTINGS=[
  /* 6 */ {name:'FESTIVAL FIELD', hue:1, crowd:3,
   ground(hx,hz,t){ const n=vnoise(hx*0.22,hz*0.22), h=H2(floor(hx*2),floor(hz*2));
     if (n<0.36&&hz>-20) put(h>0.62?'~':h>0.4?'.':' ',103,0.3); else put(h>0.8?'"':h>0.7?',':' ',93,0.32); },
-  sky(dx,dy,dz){ const az=azOf(dx,dz), el=dy, sun=disk(dx,dy,dz,nrm([-0.45,0.015,-0.89]),0.07);
+  sky(dx,dy,dz){ const az=azOf(dx,dz), el=dy, su=SUNUP, sun=disk(dx,dy,dz,SUNDIR,0.07+0.05*su);
     const hill=0.025+0.018*sin(az*3)+0.012*sin(az*7+1);
-    if (el<hill){ put(H2(floor(az*60),floor(el*80))>0.9?'.':':',93,0.14); return; }
-    if (sun>=0){ put(fract(el*90)<0.3&&el<0.03?' ':'@',101,0.6+0.3*sun); return; }
-    if (el>0.07&&el<0.42&&vnoise(az*3+T*0.02,el*11)>0.64){ put('~',101,0.32); return; }
-    if (glow(az,el,0.22,101,0.5)) return; if (!stars(az,el,0.015)) put(' ',98,0); },
+    if (el<hill){ put(H2(floor(az*60),floor(el*80))>0.9?'.':':',93,0.14+0.2*su); return; }
+    if (sun>=0){ put(fract(el*90)<0.3&&el<0.03?' ':'@',su>0?NH(2):101,min(1,0.6+0.3*sun+0.15*su)); return; }
+    if (su>0.02 && dawnSky(dx,dy,dz,az,el,su)) return;
+    if (el>0.07&&el<0.42&&vnoise(az*3+T*0.02,el*11)>0.64){ put('~',su>0.3?NH(11):101,0.32+0.3*su); return; }
+    if (glow(az,el,0.22,101,0.5*(1-su))) return; if (!stars(az,el,0.015*(1-su))) put(' ',98,0); },
   props(B){ tent(-19,-14,2.4,3,3,9); tent(17,-18,3,3.5,3,3); tent(-27,-25,3,3.6,3,0); tent(25,-9,2,2.6,2.5,6); tent(-14,-30,2.6,3,3,2);
     ferris(-30,7.5,-40,7.5,B);
     for (const sd of [-1,1]){ line3(sd*12,-1.2,8.5,sd*12,6,8.5,30,0.45); text3((floor(T*4)&1)?'>>':'=>',sd*12+0.5,5.6,8.5,NH(sd<0?0:7),0.8); }
@@ -2070,16 +2071,17 @@ const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
   ['SCENES & CREW'],['click a scene','music, crew, colours, lights'],['V / shift+V','next / previous scene'],['G / shift+G','change the place around the stage'],['B','back to the base scene'],['C','crew panel'],['X','shuffle the crew'],
-  ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter']],
+  ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter'],[''],
+  ['PARTY MODES'],['shift+N','FULL NIGHT: 22:00 until sunrise'],['shift+B','DANCE BATTLE vs the right critter'],['same move x3','IN SYNC! high-fives + bonus'],['shift+D','show / hide the DJ deck']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
-  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],['shift+B','DANCE BATTLE vs the right critter'],[''],
+  ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],[''],
   ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],['click on the beat','PERFECT! in a row = big points'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
   const cw=54, two=COLS>=cw*2+8, cols=two?HELPCOLS:[HELPCOLS[0].concat([['']],HELPCOLS[1])];
-  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+11+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
+  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+12+Math.ceil(ROSTER.length/max(1,floor((W-6)/22)));
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2088,16 +2090,17 @@ function helpPanel(B){
   cols.forEach((col,ci)=>{ const x=c0+3+ci*(cw+1);
     col.forEach((ln,j)=>{ const r=r0+2+j; if (ln.length===1){ if (ln[0]) hpush(r,x,ln[0],HUE0+((ci*4+j+floor(B/2))%12),1); return; }
       if (ln[0]) hpush(r,x,ln[0],41,1); hpush(r,x+22,ln[1].slice(0,cw-23),47,0.85); }); });
-  partySettings(c0+3,r0+3+nL,B); soundSettings(c0+3,r0+5+nL,W-6,B);
+  partySettings(c0+3,r0+3+nL,B,W-6); soundSettings(c0+3,r0+6+nL,W-6,B);
   hpush(r0+H-1,c0,edge,bh,1);
   const cl=' [?] or click here to close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:toggleHelp,label:cl}); hpush(r0+H-1,c0+W-3-cl.length,cl,HUE0+((floor(B)+6)%12),1);
 }
 /* SOUND SETTINGS, inside the help panel: click any switch */
 function hswitch(r,c,lab,on,act,id,hue){ const t=(on?'[x] ':'[ ] ')+lab, hot=hoverBtn&&hoverBtn.label===id;
   hpush(r,c,t,hot?42:on?(hue===undefined?47:NH(hue)):40,hot||on?1:0.55); BTN.push({r,c0:c,c1:c+t.length-1,act,label:id}); return t.length+3; }
-function partySettings(x,r,B){
+function partySettings(x,r,B,w){
   hpush(r,x,'PARTY SETTINGS',HUE0+((floor(B/2)+6)%12),1); r++;
-  hswitch(r,x,'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'); }
+  const c=x+hswitch(r,x,'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'), dl='DJ deck on screen (shift+D)', fit=c+dl.length+4<=x+w;
+  hswitch(fit?r:r+1,fit?c:x,dl,DJ.show,toggleDeck,'set:deck'); }
 function soundSettings(x,r,w,B){
   hpush(r,x,'SOUND SETTINGS',HUE0+(floor(B/2)%12),1); hpush(r,x+16,'click to switch, saved for next time',40,0.6);
   let c=x; r++;
@@ -2154,8 +2157,8 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud(); djHud(); if (!hudHidden) battleHud(R2+1);
-  if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B); else if (showMenu) menuPanel(B);
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud(); eventHud(); djHud(); if (!hudHidden){ nightHud(R2+1); battleHud(NIGHT.on&&NIGHT.end<0?R2+3:R2+1); }
+  if (NCARD) nightPanel(B); else if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B); else if (showMenu) menuPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
 }
 
@@ -2206,17 +2209,19 @@ const TROPHIES=[
   ['cops','GOOD NEIGHBOUR',150,'turn it down before the cops arrive'], ['nan','NAN SAYS HI',100,'click rave nan while she crowd surfs'], ['share','INFLUENCER',25,'share a link to your rave (U)'],
   ['swap','MUSICAL CHAIRS',20,'drag a critter onto another spot'], ['stagedive','STAGE DIVER',75,'fling a critter into the crowd'],
   ['rewind','WHEEL UP',50,'rewind the tune (backspace)'], ['djall','SELECTA',120,'use all four DJ moves'],
-  ['battle1','CHALLENGER',20,'start a dance battle (shift+B)'], ['battlewin','BATTLE CHAMP',100,'win a dance battle'], ['battle3','UNDEFEATED',200,'win 3 battles in a row'], ['flawless','FLAWLESS',150,'win a battle with every move perfect (6+)']];
+  ['battle1','CHALLENGER',20,'start a dance battle (shift+B)'], ['battlewin','BATTLE CHAMP',100,'win a dance battle'], ['battle3','UNDEFEATED',200,'win 3 battles in a row'], ['flawless','FLAWLESS',150,'win a battle with every move perfect (6+)'],
+  ['sync1','IN SYNC',50,'get all three critters on the same dance'], ['sync5','BOY BAND',200,'get in sync 5 times'], ['syncdrop','CHOREOGRAPHED',150,'get in sync during the drop'],
+  ['night1','ALL-NIGHTER',300,'survive a full night until sunrise (shift+N)'], ['night5','FIVE STAR NIGHT',600,'get five stars for a night'], ['nightclean','NOBODY WENT HOME',250,'a full night without emptying the room']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
 try { const o=JSON.parse(localStorage.getItem('critterRaveVibes')||'{}'); VIBE.best=o.best||0; VIBE.got=o.got||{}; VIBE.prog0=o.prog||null; if (o.on===false) VIBE.on=false; } catch(e){}
 function progOut(){ return {places:VIBE.places,scenes:VIBE.scenes,flys:VIBE.flys,moves:VIBE.moves,crews:VIBE.crews,pals:VIBE.pals,
-  sticks:VIBE.sticks,shuffles:VIBE.shuffles,ducks:VIBE.ducks,reqs:HYPE.done,peaks:HYPE.peaks,heard:BAND.heard,bestStreak:BEAT.best,sloppy:BEAT.sloppy,events:EVT.seen}; }
+  sticks:VIBE.sticks,shuffles:VIBE.shuffles,ducks:VIBE.ducks,reqs:HYPE.done,peaks:HYPE.peaks,heard:BAND.heard,bestStreak:BEAT.best,sloppy:BEAT.sloppy,events:EVT.seen,syncs:SYNC.total}; }
 function progIn(p){ if (!p) return; for (const k of ['places','scenes','flys','moves','crews','pals']) Object.assign(VIBE[k],p[k]||{});
   VIBE.sticks=max(VIBE.sticks,p.sticks||0); VIBE.shuffles=max(VIBE.shuffles,p.shuffles||0); VIBE.ducks=max(VIBE.ducks,p.ducks||0);
   HYPE.done=max(HYPE.done,p.reqs||0); HYPE.peaks=max(HYPE.peaks,p.peaks||0); Object.assign(BAND.heard,p.heard||{});
-  BEAT.best=max(BEAT.best,p.bestStreak||0); Object.assign(EVT.seen,p.events||{}); BEAT.sloppy=max(BEAT.sloppy,p.sloppy||0); }
+  BEAT.best=max(BEAT.best,p.bestStreak||0); Object.assign(EVT.seen,p.events||{}); BEAT.sloppy=max(BEAT.sloppy,p.sloppy||0); SYNC.total=max(SYNC.total,p.syncs||0); }
 function saveVibes(){ try { localStorage.setItem('critterRaveVibes',JSON.stringify({best:VIBE.best,got:VIBE.got,on:VIBE.on,prog:VIBE.init?progOut():VIBE.prog0})); } catch(e){} }
 const gotCount=()=>TROPHIES.filter(t=>VIBE.got[t[0]]).length;
 function vibes(pts,why,noCombo){ if (!VIBE.on || SAVER.on) return;
@@ -2271,7 +2276,7 @@ const PROG={moves10:()=>[nk(VIBE.moves),10], moves25:()=>[nk(VIBE.moves),25], sh
   crews20:()=>[nk(VIBE.crews),20], duck3:()=>[VIBE.ducks,3], flyall:()=>[Object.keys(FLYPTS).filter(k=>VIBE.flys[k]).length,nk(FLYPTS)],
   place3:()=>[nk(VIBE.places),3], placeall:()=>[nk(VIBE.places),SETTINGS.length-1], sceneall:()=>[nk(VIBE.scenes),SCENES.length],
   sticks50:()=>[VIBE.sticks,50], rainbow:()=>[PALETTES.filter((_,i)=>VIBE.pals[i]).length,PALETTES.length], song5:()=>[max(0,songsFound()-ERAS.length),5],
-  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[nk(BAND.heard),ROSTER.length], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10]};
+  req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[nk(BAND.heard),ROSTER.length], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10], sync5:()=>[SYNC.total,5]};
 function checkCollections(){ if (!VIBE.on) return; for (const id in PROG){ if (VIBE.got[id] || id==='sloppy10') continue; const [a,b]=PROG[id](); if (a>=b) trophy(id); } }
 function vibeInput(){ VIBE.inputT=T; VIBE.idled=false; }
 /* score line, bottom right, with the points popping up above it */
@@ -2538,7 +2543,7 @@ function dockHud(){ if (!narrow() || hudHidden) return;
 /* MENU: every control as a big row */
 function menuItems(){ const items=[]; CTLGROUPS().forEach(g=>g.forEach(it=>items.push(it)));
   return items.concat([['V','next scene',()=>nextScene(1)],['B','back to base scene',baseScene],['X','shuffle the crew',shuffleCrew],['Y','random event now',randomEvent],
-    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['Q','DJ: filter sweep',djSweep],['W','DJ: echo throw',djEcho],['D','DJ: stutter',djStutter],['BKSP','DJ: rewind',djRewind],['shift+B','dance battle',startBattle],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
+    ['P','send a flyby',()=>spawnFly()],['Z','screensaver',toggleSaver],['Q','DJ: filter sweep',djSweep],['W','DJ: echo throw',djEcho],['D','DJ: stutter',djStutter],['BKSP','DJ: rewind',djRewind],['shift+B','dance battle',startBattle],['shift+N','full night: '+(NIGHT.on?'stop':'start'),startNight,NIGHT.on],['shift+D','DJ deck on screen',toggleDeck,DJ.show],['','tilt camera: '+(TILT.on?'on':'off'),toggleTilt,TILT.on],['?','help + sound settings',toggleHelp]]).filter(it=>it[1]!=='hide'); }
 function menuPanel(B){ const items=menuItems(), cw=30, nc=COLS>=cw*2+6?2:1, per=Math.ceil(items.length/nc);
   const W=min(COLS-2,nc*cw+4), H=min(ROWS-4,per+4), c0=max(0,floor((COLS-W)/2)), r0=max(2,floor((ROWS-H)/2));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1}; const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2697,7 +2702,7 @@ function djTick(){
     if (b>=DJ.back){ DJ.back=-1; sfx(airhorn); confetti(80,false); hype(20); toast('WHEEL UP!! ONE MORE TIME',floor(rnd()*12)); } } }
 const djRewinding=()=>DJ.back>0;
 /* the deck: a small rack on the left edge, the slider drags across the whole screen */
-function djHud(){ if (hudHidden || panelOpen() || narrow() || TOUR.mode || SAVER.on) return;
+function djHud(){ if (!DJ.show || hudHidden || panelOpen() || narrow() || TOUR.mode || SAVER.on) return;
   const c=1, r0=max(4,floor(ROWS/2)-4), hue=HUE0+(floor(CLK.B/2)%12), w=16;
   hpush(r0,c,'-- DJ DECK --',hue,1);
   const btn=(r,txt,act,id,on)=>{ const hot=hoverBtn&&hoverBtn.label===id; hpush(r,c,txt,hot?42:on?NH(floor(T*8)):47,hot||on?1:0.85); BTN.push({r,c0:c,c1:c+txt.length-1,act,label:id}); };
@@ -2765,6 +2770,145 @@ function battleHud(row){ const B2=BATTLE; if (!B2 || panelOpen()) return; const 
   const s='DANCE BATTLE  '+CRIT[B2.you].name+' '+a+' ['+bar+'] '+b+' '+CRIT[B2.riv].name+'   round '+max(1,min(4,t+1))+'/4   '+left;
   const sh='BATTLE you '+a+' ['+bar.slice(0,10)+'] '+b+' rival  '+(t<0?'ready':t>3?'':bOwner(t)==='you'?'YOUR TURN: tap '+CRIT[B2.you].name:'rival turn'), out=s.length>COLS-2?sh:s;
   const c=max(0,floor((COLS-out.length)/2)); hpush(row,c,out,t>=0&&bOwner(t)==='you'?NH(floor(T*6)):41,1); }
+
+/* ======================================================================
+   IN SYNC (issue 7): when your click puts all three critters on the same
+   dance, they step in for a high-five, the crowd loses it and you get a
+   VIBES bonus. Two out of three gets a little nudge over the odd one out.
+   ====================================================================== */
+const SYNC={n:0,total:0,key:'',hi:-99,clap:true,nudge:-99,move:''};
+const curMove=c=>movesOf(c)[c.mi];
+function syncCheck(i){ if (BATTLE || SAVER.on) return; const f=CRIT.map(c=>curMove(c)[1]);
+  if (!(f[0]===f[1] && f[1]===f[2])){ SYNC.key='';
+    const pair=f[0]===f[1]?2:f[1]===f[2]?0:f[0]===f[2]?1:-1;
+    if (pair>=0 && T-SYNC.nudge>5){ SYNC.nudge=T; const c=CRIT[pair], h=headWorld(c,(c.tagDy||1.1)+1.2);
+      POPS.push({txt:'2/3 IN SYNC... '+c.name+'?',x:h[0],y:h[1],z:h[2],age:0,life:1.6,m:47}); }
+    return; }
+  const nm=curMove(CRIT[i])[0]; if (SYNC.key===nm) return;
+  SYNC.key=nm; SYNC.move=nm; SYNC.n++; SYNC.total++; SYNC.hi=CLK.B; SYNC.clap=false;
+  POPS.push({txt:'IN SYNC!  '+nm,x:0,y:4.3,z:0.5,age:0,life:2,m:NH(floor(T*8))});
+  vibes(SEC===2?300:150,'IN SYNC: '+nm+(SEC===2?' (ON THE DROP)':'')); hype(12);
+  for (let k=0;k<3;k++){ const p=pick(CROWD); POPS.push({txt:pick(['IN SYNC!!','CHOREOGRAPHY!','BOY BAND!!','RIGHT ON CUE','THEY REHEARSED THIS','SYNCHRONISED!']),x:p.x,y:p.h+0.9,z:p.z,age:0,life:1.6,m:NH(floor(rnd()*12))}); }
+  trophy('sync1'); if (SYNC.total>=5) trophy('sync5'); if (SEC===2) trophy('syncdrop'); saveVibes(); }
+/* the clap lands half a beat in, where the hands meet */
+function syncTick(){ if (SYNC.clap || CLK.B<SYNC.hi+0.55) return; SYNC.clap=true;
+  const o=CRIT.map((c,i)=>i).sort((a,b)=>CRIT[a].x0-CRIT[b].x0);
+  for (let k=0;k<2;k++){ const a=CRIT[o[k]], b=CRIT[o[k+1]], ha=headWorld(a,0.9), hb=headWorld(b,0.9), x=(ha[0]+hb[0])/2, y=max(ha[1],hb[1])+0.2, z=(ha[2]+hb[2])/2+0.3;
+    POPS.push({txt:'HIGH FIVE!',x,y:y+0.7,z,age:0,life:1.3,m:NH(floor(rnd()*12))});
+    for (let j=0;j<14;j++){ const an=rnd()*TAU; PARTS.push({x,y,z,vx:cos(an)*3,vy:sin(an)*3,vz:(rnd()-0.5),age:0,life:0.6,ch:pick(['*','+','x']),m:NH(2+j),kind:0,g:0,seed:rnd()*9}); } }
+  buzz([20,30,20]); sfx(()=>{ const t=AC.currentTime; clap(t,0.9); clap(t+0.03,0.6); }); }
+/* the pose: outer critters step in and reach, the middle one throws both hands up */
+function hi5Overlay(c,s,b){ const k=(b-SYNC.hi)/1.1; if (k<0||k>=1||c.held||c.dive||c.slide||(c.canHang&&c.hang>0.02)||c.lie>0.02) return;
+  const w=sin(PI*min(1,k*1.6))*(k<0.62?1:1-(k-0.62)/0.38), d=c.d, y=2.65+s[S_RY];
+  let L=false, R=false; for (const o of CRIT){ if (o===c) continue; if (o.x0<c.x0&&c.x0-o.x0<4) L=true; if (o.x0>c.x0&&o.x0-c.x0<4) R=true; }
+  const step=L&&R?0:(R?1.2:-1.2), reach=L&&R?0.75:0.6;
+  s[S_HX]+=step*w;
+  const set=(i,x)=>{ s[i]+=(x-s[i])*w; s[i+1]+=(y-s[i+1])*w; s[i+2]+=(0.3-s[i+2])*w; };
+  if (R) set(S_HRt,step+d.shW+reach); if (L) set(S_HL,step-(d.shW+reach)); }
+
+/* ======================================================================
+   DJ DECK on / off (shift+D, or the switch in the help). The keys still
+   work when it's hidden. Saved for next time.
+   ====================================================================== */
+DJ.show=true; try { if (localStorage.getItem('critterRaveDeck')==='off') DJ.show=false; } catch(e){}
+function toggleDeck(){ DJ.show=!DJ.show; try { localStorage.setItem('critterRaveDeck',DJ.show?'on':'off'); } catch(e){}
+  toast(DJ.show?'DJ DECK ON':'DJ DECK HIDDEN  (Q  W  D  and backspace still work)',DJ.show?3:9); }
+
+/* ======================================================================
+   FULL NIGHT MODE (issue 11, shift+N): doors at 22:00, sunrise at 06:00,
+   squeezed into about twelve minutes. The night plays every scene in order
+   from dub to speedcore, the tempo creeping up the whole time (nudge it and
+   the night keeps your nudge until the next set). At 06:00 everyone spills
+   out onto the festival field, the sun comes up and you get a score card.
+   ====================================================================== */
+const NIGHT={on:false,len:720,t0:0,slot:-1,off:0,lastSet:0,st:null,end:-1,streak:0,dead:0,wasDead:false,sun:false,best:0,nights:0};
+var NCARD=null, SUNUP=0, SUNDIR=nrm([-0.45,0.015,-0.89]);
+try { const o=JSON.parse(localStorage.getItem('critterRaveNight')||'{}'); NIGHT.best=o.best||0; NIGHT.nights=o.nights||0; } catch(e){}
+const NSETS=SCENES.length;
+const nightK=()=>NIGHT.on?clamp((T-NIGHT.t0)/NIGHT.len,0,1):0;
+function nightClock(k){ const m=22*60+floor(k*480), h=floor(m/60)%24; return String(h).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+const nightSnap=()=>({score:VIBE.score,perfect:VIBE.cnt.perfect,peaks:HYPE.peaks,reqs:HYPE.done,wins:BWINS.total,syncs:SYNC.total,drops:VIBE.cnt.drop});
+function startNight(){ startAudio(); if (SAVER.on) return; if (showMenu) toggleMenu();
+  if (NIGHT.on){ NIGHT.on=false; NIGHT.sun=false; toast('NIGHT MODE STOPPED. the party carries on without a clock',9); return; }
+  NCARD=null; if (TOUR.mode) stopTour(true);
+  Object.assign(NIGHT,{on:true,t0:T,slot:-1,off:0,st:nightSnap(),end:-1,streak:0,dead:0,wasDead:HYPE.dead,sun:false});
+  toast('FULL NIGHT: doors at 22:00, sunrise at 06:00. nine sets, keep the crowd going  (shift+N stops)',3); sfx(airhorn); }
+function nightTick(dt){
+  SUNUP=NIGHT.sun?min(1,SUNUP+dt/22):max(0,SUNUP-dt/1.5);
+  if (NIGHT.sun && ENV.name!=='FESTIVAL FIELD') NIGHT.sun=false;
+  SUNDIR=nrm([-0.45+0.15*sm(SUNUP),0.015+0.21*sm(SUNUP),-0.89]);
+  if (!NIGHT.on) return;
+  SAVER.lastT=T;
+  NIGHT.streak=max(NIGHT.streak,BEAT.streak);
+  if (HYPE.dead && !NIGHT.wasDead) NIGHT.dead++; NIGHT.wasDead=HYPE.dead;
+  if (NIGHT.end>=0){ if (T>=NIGHT.end) nightOver(); return; }
+  const k=nightK(); if (k>=1){ sunrise(); return; }
+  const sl=min(NSETS-1,floor(k*NSETS)), S=SCENES[sl];
+  if (sl!==NIGHT.slot){ NIGHT.slot=sl; NIGHT.off=0;
+    if (SCENE!==S) setScene(sl); else triggerDrop();
+    NIGHT.lastSet=CLK.bpm; toast(nightClock(k)+'   SET '+(sl+1)+' OF '+NSETS+':  '+S.name+'  ('+S.bpm+' BPM)',S.hue); }
+  const nx=sl+1<NSETS?SCENES[sl+1].bpm:250, u=k*NSETS-sl, tgt=Math.round(S.bpm+(nx-S.bpm)*u*0.9);
+  if (CLK.bpm!==NIGHT.lastSet) NIGHT.off+=CLK.bpm-NIGHT.lastSet;
+  const want=clamp(tgt+NIGHT.off,80,250); if (want!==CLK.bpm) setBpm(want); NIGHT.lastSet=CLK.bpm; }
+/* 06:00: out into the field, sunset colours (well, sunrise), a slow comedown tempo */
+function sunrise(){ NIGHT.end=T+10; NIGHT.sun=true;
+  SCENE=null; sceneT=-99; STAMPS.length=0; for (const f in FX) FX[f]=0;
+  SETSEL=max(1,SETTINGS.findIndex(s=>s.name==='FESTIVAL FIELD')); syncEnv(); wipeT=T;
+  PALSEL=max(0,PALETTES.findIndex(p=>p.name==='SUNSET'));
+  lasersOn=false; strobeOn=false; if (!fogOn) doFog();
+  setBpm(100); applyTone(); document.body.style.background='#000';
+  sfx(airhorn); confetti(200,true); hype(30);
+  toast('06:00   THE SUN IS COMING UP OVER THE FESTIVAL FIELD',1);
+  for (let i=0;i<5;i++){ const p=pick(CROWD); POPS.push({txt:pick(['THE SUN!!','IS IT MORNING?','BEST NIGHT EVER','I CAN SEE COLOURS','WHERE ARE MY SHOES','HUG EVERYONE','SAME TIME NEXT WEEK?']),x:p.x,y:p.h+1,z:p.z,age:i*0.4,life:3+i*0.4,m:NH(1+i)}); } }
+const STARS=[[0,'"I LEFT AT MIDNIGHT"  - a moth'],[2500,'"SOLID. WOULD QUEUE AGAIN"  - the bouncer'],[6000,'"MY LEGS HAVE FILED A COMPLAINT"  - Raver Weekly'],
+  [12000,'"THE BEST NIGHT OF THE YEAR"  - rave nan'],[22000,'"THEY ARE STILL TALKING ABOUT IT IN BERLIN"  - KRAH']];
+function nightOver(){ const s=NIGHT.st; NIGHT.on=false;
+  if (VIBE.on) vibes(1000,'SURVIVED THE NIGHT',true);
+  const C={vibes:max(0,VIBE.score-s.score),perfect:VIBE.cnt.perfect-s.perfect,peaks:HYPE.peaks-s.peaks,reqs:HYPE.done-s.reqs,wins:BWINS.total-s.wins,
+    syncs:SYNC.total-s.syncs,drops:VIBE.cnt.drop-s.drops,streak:NIGHT.streak,dead:NIGHT.dead,scoring:VIBE.on};
+  let st=0; while (st+1<STARS.length && C.vibes>=STARS[st+1][0]) st++; C.stars=st+1; C.review=STARS[st][1];
+  C.best=VIBE.on && C.vibes>NIGHT.best; C.prev=NIGHT.best; if (C.best) NIGHT.best=C.vibes; NIGHT.nights++;
+  try { localStorage.setItem('critterRaveNight',JSON.stringify({best:NIGHT.best,nights:NIGHT.nights})); } catch(e){}
+  NCARD=C; showHelp=showCrew=showEvent=showTrophy=showMenu=false;
+  sfx(beep); confetti(120,true);
+  trophy('night1'); if (C.stars>=5) trophy('night5'); if (!C.dead) trophy('nightclean'); }
+function closeNightCard(){ NCARD=null; }
+/* the clock along the top while the night runs */
+function nightHud(row){ if (!NIGHT.on || NIGHT.end>=0 || panelOpen()) return;
+  const k=nightK(), w=narrow()?10:24, f=floor(k*w); let bar=''; for (let i=0;i<w;i++) bar+=i<f?'=':i===f?'>':'.';
+  const sl=max(0,NIGHT.slot), nx=SCENES[sl+1], left=max(0,NIGHT.t0+NIGHT.len*(sl+1)/NSETS-T), mm=floor(left/60)+':'+String(floor(left%60)).padStart(2,'0');
+  const clk=nightClock(k), sc=VIBE.on?'   tonight '+max(0,VIBE.score-NIGHT.st.score).toLocaleString('en-US'):'';
+  const s='NIGHT  '+clk+'  ['+bar+'] 06:00   set '+(sl+1)+'/'+NSETS+' '+SCENES[sl].name+(nx?'   next: '+nx.short+' in '+mm:'   sunrise in '+mm)+sc;
+  const sh='NIGHT '+clk+' ['+bar+'] set '+(sl+1)+'/'+NSETS, out=s.length>COLS-2?sh:s, c=max(0,floor((COLS-out.length)/2));
+  hpush(row,c,out,41,1); hpush(row,c+(out===s?7:6),clk,NH(floor(T*2)),1); }
+/* the score card */
+function nightPanel(B){ const C=NCARD, W=min(COLS-2,66), c0=max(0,floor((COLS-W)/2));
+  const L=[['THE NIGHT IS OVER',41,'22:00 - 06:00, '+NSETS+' sets'],
+    ['',0],
+    ['*  '.repeat(C.stars)+'.  '.repeat(5-C.stars),'stars'],
+    [C.review,47],
+    ['',0],
+    ...[['vibes tonight',C.scoring?C.vibes.toLocaleString('en-US'):'(scoring was off)'],['peak times',C.peaks],['crowd requests done',C.reqs],
+      ['perfect beats',C.perfect+'   (best streak '+C.streak+')'],['in sync',C.syncs],['drops',C.drops],['battles won',C.wins],['times you emptied the room',C.dead]].map(([a,b])=>[a,'row',b]),
+    ['',0],
+    [C.best?'NEW BEST NIGHT!'+(C.prev?'  (old best '+C.prev.toLocaleString('en-US')+')':''):'best night: '+NIGHT.best.toLocaleString('en-US')+'   nights survived: '+NIGHT.nights,C.best?'flash':40]];
+  const H=min(ROWS-3,L.length+5), r0=max(2,floor((ROWS-H)/2)); PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
+  const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
+  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' GOOD MORNING ',NH(1),1); for (let i=1;i<H-1;i++) hpush(r0+i,c0,blank,bh,1);
+  L.forEach((ln,j)=>{ const r=r0+2+j; if (r>=r0+H-2) return; const x=c0+3;
+    if (ln[1]==='row'){ hpush(r,x,(ln[0]+' ').padEnd(30,'.'),40,0.8); hpush(r,x+31,String(ln[2]),47,1); }
+    else if (ln[1]==='stars'){ for (let i=0;i<5;i++) hpush(r,x+i*5,i<C.stars?'[**]':'[  ]',i<C.stars?NH(floor(T*6)+i*2):40,i<C.stars?1:0.5); hpush(r,x+26,C.stars+' / 5 STARS',41,1); }
+    else if (ln[1]==='flash') hpush(r,x,ln[0],NH(floor(T*8)),1);
+    else if (ln[0]){ hpush(r,x,ln[0].slice(0,W-6),ln[1],1); if (ln[2]) hpush(r,c0+W-3-ln[2].length,ln[2],40,0.7); } });
+  hpush(r0+H-1,c0,edge,bh,1);
+  const again=' [shift+N] another night ', hot=hoverBtn&&hoverBtn.label==='nagain'; hpush(r0+H-1,c0+3,again,hot?42:47,1); BTN.push({r:r0+H-1,c0:c0+3,c1:c0+2+again.length,act:()=>{ NCARD=null; startNight(); },label:'nagain'});
+  const cl=' [Esc] close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:closeNightCard,label:'nclose'}); hpush(r0+H-1,c0+W-3-cl.length,cl,NH(1),1); }
+/* the dawn sky over the festival field: a warm band that climbs and a halo round the sun */
+function dawnSky(dx,dy,dz,az,el,su){ const d=dx*SUNDIR[0]+dy*SUNDIR[1]+dz*SUNDIR[2], h=H2(floor(az*70),floor(el*90));
+  if (d>0.94){ const r=(d-0.94)/0.06; if (h<(0.15+0.7*r)*su){ put(r>0.55?'*':'+',NH(2),0.4+0.55*r); return true; } }
+  const top=0.06+0.6*su; if (el>top) return false; const g=1-el/top;
+  if (h<g*0.85*min(1,su*1.5)){ put(g>0.75?'=':g>0.45?'-':'.',NH(g>0.7?1:g>0.4?11:9),0.3+0.5*g*su); return true; }
+  return false; }
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
@@ -2901,10 +3045,10 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); chantKey(k);
   if (e.code==='Space'){ triggerDrop(); e.preventDefault(); }
   else if (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'){ const i=+e.code.slice(5)-1; if (e.shiftKey) cycleSlot(i); else nextMove(i); }
-  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b'){ if (e.shiftKey) startBattle(); else baseScene(); } else if (k==='p') spawnFly(); else if (k==='n') nextSong(); else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver(); else if (k==='q') djSweep(); else if (k==='w') djEcho(); else if (k==='d') djStutter(); else if (k==='backspace'){ e.preventDefault(); djRewind(); }
+  else if (k==='c') toggleCrew(); else if (k==='x') shuffleCrew(); else if (k==='v') nextScene(e.shiftKey?-1:1); else if (k==='b'){ if (e.shiftKey) startBattle(); else baseScene(); } else if (k==='p') spawnFly(); else if (k==='n'){ if (e.shiftKey) startNight(); else nextSong(); } else if (k==='k') cyclePalette(e.shiftKey?-1:1); else if (k==='t'){ if (e.shiftKey) startTour(2); else cycleTour(); } else if (k==='g') cycleSetting(e.shiftKey?-1:1); else if (k==='a'){ if (e.shiftKey) toggleVibes(); else toggleTrophy(); } else if (k==='j') toggleBand(); else if (k==='y') randomEvent(); else if (k==='u') shareRave(); else if (k==='z') toggleSaver(); else if (k==='q') djSweep(); else if (k==='w') djEcho(); else if (k==='d'){ if (e.shiftKey) toggleDeck(); else djStutter(); } else if (k==='backspace'){ e.preventDefault(); djRewind(); }
   else if (e.key==='+'||e.key==='='){ camZoom=clamp(camZoom/1.12,0.55,1.8); } else if (e.key==='-'||e.key==='_'){ camZoom=clamp(camZoom*1.12,0.55,1.8); } else if (k==='0') camZoom=1;
   else if (k==='l') lasersOn=!lasersOn; else if (k==='f') doFog(); else if (k==='s') strobeOn=!strobeOn;
-  else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (showMenu) toggleMenu(); else if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
+  else if (k==='e') toggleEvent(); else if (e.key==='Escape'){ if (NCARD) closeNightCard(); else if (showMenu) toggleMenu(); else if (showTrophy) toggleTrophy(); else if (showHelp) toggleHelp(); else if (showCrew) toggleCrew(); else if (showEvent) toggleEvent(); else if (TOUR.mode) stopTour(); else if (hudHidden) toggleHud(); } else if (k==='h') toggleHud(); else if (e.key==='?'||e.key==='/') toggleHelp(); else if (k==='m') toggleMute(); else if (k==='r') FORM0=T;
   else if (e.key==='ArrowUp'){ setBpm(CLK.bpm+5); e.preventDefault(); } else if (e.key==='ArrowDown'){ setBpm(CLK.bpm-5); e.preventDefault(); }
   else if (showTrophy && (e.key==='ArrowLeft'||e.key==='ArrowRight')){ TPAGE+=e.key==='ArrowLeft'?-1:1; if (TPAGE<0) TPAGE=99; }
   else if (e.key==='ArrowLeft'){ stopTour(); userYaw+=0.15; lastDrag=T; } else if (e.key==='ArrowRight'){ stopTour(); userYaw-=0.15; lastDrag=T; }
