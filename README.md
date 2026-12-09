@@ -20,6 +20,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 - **Drops that hit:** during the build-up the lasers switch on, spin faster and close in, and the strobe speeds up until it takes over on the last beat. On the drop, four flame jets and two CO2 cannons fire at the front of the stage, confetti cannons go off from the sides, the camera punches in and the first eight kicks flash. The flames keep firing in pairs every two beats, with a second CO2 blast halfway through.
 - **Random events:** every minute or two something happens on its own (or press **Y**): a POWER CUT where only glowsticks and lighters stay lit and the music goes muffled; a NOISE COMPLAINT where you have to get the tempo down (or mute) before the cops arrive, or they cut the power; a CONGA LINE; a STAGE INVADER you can click to let them stay before security drags them off; and RAVE NAN crowd surfing (click her to say hi).
 - **On a phone:** narrow screens get bigger text, a two-row button dock at the bottom (drop, scene, tempo, flyby, lasers, fog, strobe, event, menu) and a MENU with every control. Pinch to zoom, swipe up or down with two fingers to change the tempo, hold a critter to swap it, and turn on the tilt camera in the menu to look around by tilting your phone. A perfect beat and the drop give a little buzz.
+- **Share links:** press **U** (or the share button) to copy a link to your exact rave: scene, the three critters, place, colours, tempo and lights, all packed into the link's `#rave=` part. On a phone it opens the share sheet. Anyone who opens the link lands in the same rave.
 - **The crowd:** a crowd meter at the bottom left fills with everything you do and cools off over time. Fill it for **PEAK TIME** (16 seconds of double points, confetti and a crowd surfer); let it drain and the crowd yawns, checks their phones and drifts away. Every so often someone shouts a request ("MORE FOG!", "WE WANT THE DUCK", "TAKE US TO THE BEACH!", "PLAY SOMETHING SAD") with a hint and a timer: do it for a bonus, ignore it and get booed. The crowd only runs while scoring is on, and sits at a calm middle during the tour or with the controls hidden.
 - **The party:** a panel for the Baseck / Xanopticon night at Collapse.
 
@@ -38,6 +39,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 | `Shift+T` | Camera tour, one time through |
 | `P` | Send a flyby |
 | `Y` | A random event right now |
+| `U` | Copy a share link to this exact rave |
 | `J` | Critter instruments on or off |
 | `A` | Trophy cabinet and score |
 | `Shift+A` | Turn scoring on or off |
