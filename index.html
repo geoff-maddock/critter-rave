@@ -912,7 +912,7 @@ function buildGen(c,s,b){ const P=c.P, G=c.sp;
 }
 const sphA=(x,y,z,a)=>{ const dx=x-a[0], dy=y-a[1], dz=z-a[2]; return sqrt(dx*dx+dy*dy+dz*dz)-a[3]; };
 function evGen(c){ const P=c.P, G=c.sp, x=LX, y=LY, z=LZ; let d;
-  if (G.form){ if (G.form==='cube') evCube(c,G); else evChest(c,G); return; }
+  if (G.form){ (G.form==='cube'?evCube:G.form==='chest'?evChest:evWisp)(c,G); return; }
   const TL=G.tail; if (TL && sph(x,y,z,P.tailC,0.6+TL.len*0.6)<Bd){ const n=P.tailN;
     if (n===1) U(sph(x,y,z,P.tail[0],TL.R[0]),TL.m);
     else for (let i=0;i<n-1;i++) U(cap(x,y,z,P.tail[i],P.tail[i+1],P.tailR[i],P.tailR[i+1]),(TL.tip&&i>=n-3)?TL.tip:TL.m); }
@@ -954,14 +954,20 @@ function evGen(c){ const P=c.P, G=c.sp, x=LX, y=LY, z=LZ; let d;
     const Ho=G.horns; if (Ho){ U(cap(ax,hy,hz,Ho.p[0],Ho.p[1],Ho.r[0],Ho.r[1]),Ho.m); U(cap(ax,hy,hz,Ho.p[1],Ho.p[2],Ho.r[1],Ho.r[2]),Ho.m); }
     const Br=G.beard; if (Br) U(cap(hx,hy,hz,Br.a,Br.b,Br.r0,Br.r1),Br.m);
     const Bk=G.beak; if (Bk){ U(cap(hx,hy,hz,Bk.a,Bk.b,Bk.r0,Bk.r1),Bk.m); if (Bk.c) U(cap(hx,hy,hz,Bk.b,Bk.c,Bk.r1,0.015),Bk.tip); }
+    if (G.hx) G.hx(hx,hy,hz,ax,G);
     switch (G.hat){
       case 'bard': bardHat(hx,hy,hz,G); break;
+      case 'crown': crownHat(hx,hy,hz,G); break;
+      case 'snakes': snakeHat(hx,hy,hz,G); break;
+      case 'leaves': leafHat(hx,hy,hz,G); break;
+      case 'slick': slickHat(hx,hy,hz,G); break;
       case 'tam': d=ell(hx,hy-0.34,hz+0.12,0.58,0.3,0.6); if (d<Bd) U(d,hy>0.47?HUE0:hy>0.37?HUE0+2:HUE0+4); break;
       case 'bucket': U(ell(hx,hy-0.36,hz,0.46,0.24,0.46),G.hatM); U(ell(hx,hy-0.27,hz,0.68,0.045,0.68),G.hatM); break;
       case 'band': U(max(abs(ell(hx,hy,hz,H[0]+0.03,H[1]+0.03,H[2]+0.03))-0.03,abs(hy-0.17)-0.05),G.hatM); U(sphA(ax,hy,hz,G.flower),HUE0+10); break;
       case 'fringe': d=max(ell(hx,hy-0.04,hz+0.02,H[0]+0.05,H[1]+0.06,H[2]+0.04),0.02+0.36*hz-hy); if (d<Bd) U(d,hx>0.2?HUE0+10:G.hatM);
         U(ell(hx+0.12,hy-0.14,hz-0.33,0.3,0.17,0.1),G.hatM); break; }
   }
+  if (G.x) G.x(c,G,x,y,z);
 }
 
 /* ---------------- THE CREW: 12 critters, any three on stage ---------------- */
@@ -1294,7 +1300,7 @@ function setScene(i){
   startAudio(); const S=SCENES[i]; wipeT=T;
   if (SCENE===S){ baseScene(); return; }
   SCENE=S; sceneT=T; STAMPS.length=0; PALSEL=0; SETSEL=0;
-  setBpm(S.bpm); S.crew.forEach((ri,k)=>setSlot(k,ri));
+  setBpm(S.bpm); if (S.party) S.party(); S.crew.forEach((ri,k)=>setSlot(k,ri));
   lasersOn=!!S.lasers; strobeOn=!!S.strobe; if (!!S.fog!==fogOn) doFog();
   applyTone(); document.body.style.background=S.bg;
   sfx(S.sfx); confetti(90,true); triggerDrop(); stampSlogan();
@@ -2024,7 +2030,7 @@ function crewPanel(B){
     r++;
     if (two){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('     '+R.moves.map(m=>m[0].toLowerCase()).join(' / ')+'  -  '+R.blurb).slice(0,W-5),40,0.55); r++; }
   });
-  if (!DND.on){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             x3  a portal to the dungeon opens on a 20: click the d20 when it rolls past (each miss gives +1)').slice(0,W-5),40,0.6); r++; }
+  if (!DND.on){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             x12  a portal to the dungeon opens on a 20: click the d20 when it rolls past (each miss gives +1)').slice(0,W-5),40,0.6); r++; }
   hpush(r,c0,blank,bh,1); r++;
   hpush(r,c0,blank,bh,1);
   const sh='[ SHUFFLE THE CREW ]', hotS=hoverBtn&&hoverBtn.label===sh; hpush(r,c0+3,sh,hotS?42:41,1); BTN.push({r,c0:c0+3,c1:c0+3+sh.length-1,act:shuffleCrew,label:sh});
@@ -2215,7 +2221,7 @@ const TROPHIES=[
   ['battle1','CHALLENGER',20,'start a dance battle (shift+B)'], ['battlewin','BATTLE CHAMP',100,'win a dance battle'], ['battle3','UNDEFEATED',200,'win 3 battles in a row'], ['flawless','FLAWLESS',150,'win a battle with every move perfect (6+)'],
   ['sync1','IN SYNC',50,'get all three critters on the same dance'], ['sync5','BOY BAND',200,'get in sync 5 times'], ['syncdrop','CHOREOGRAPHED',150,'get in sync during the drop'],
   ['night1','ALL-NIGHTER',300,'survive a full night until sunrise (shift+N)'], ['night5','FIVE STAR NIGHT',600,'get five stars for a night'], ['nightclean','NOBODY WENT HOME',250,'a full night without emptying the room'],
-  ['dnd','PORTAL TO THE DUNGEON',300,'roll a 20 on the flying d20'], ['nat20','NATURAL 20',200,'roll a natural 20'], ['nat1','CRITICAL FAIL',-1,'roll a natural 1'], ['party3','ADVENTURING PARTY',150,'put all three dungeon monsters on stage']];
+  ['dnd','PORTAL TO THE DUNGEON',300,'roll a 20 on the flying d20'], ['nat20','NATURAL 20',200,'roll a natural 20'], ['nat1','CRITICAL FAIL',-1,'roll a natural 1'], ['party3','ADVENTURING PARTY',150,'put three dungeon monsters on stage at once'], ['bestiary','FULL BESTIARY',300,'have all 12 dungeon monsters on stage at some point']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2959,7 +2965,7 @@ function dawnSky(dx,dy,dz,az,el,su){ const d=dx*SUNDIR[0]+dy*SUNDIR[1]+dz*SUNDIR
      CHESTER the mimic        MASKED DJ   nobody knows who is in the box
    (owlbear, gelatinous cube and mimic are from the open D&D rules, the SRD)
    ====================================================================== */
-const DND={on:false,mod:0,base:ROSTER.length,names:['BRAMBLE','GLOOP','CHESTER']};
+const DND={on:false,mod:0,base:ROSTER.length};
 try { DND.on=localStorage.getItem('critterRaveDnD')==='1'; DND.mod=+(localStorage.getItem('critterRaveDnDMod')||0); } catch(e){}
 /* voices */
 function hoot(){ const t=AC.currentTime; [0,0.3].forEach((dl,i)=>{ const o=osc('sine',i?520:440,t+dl,0.32,vca(t+dl,0.2,0.03,0.26)); o.frequency.exponentialRampToValueAtTime(i?420:370,t+dl+0.26); }); }
@@ -3063,7 +3069,6 @@ Object.assign(BANDPARTS,{
   GLOOP:['liquid keys',(t,st,bar,C)=>{ if (st!==2 && st!==10) return; C.ch.forEach(n=>pluck(t,C.K+12+n,C.s16*3,0.022)); return true; }],
   CHESTER:['treasure bells',(t,st,bar,C)=>{ if (st%4!==2) return; lead(t,C.K+36+C.ch[(st>>2)%3],C.s16*0.6,0.03,0.125,true); return true; }]});
 function dndAdd(){ if (ROSTER.length>DND.base) return; MONSTERS.forEach(m=>ROSTER.push(m)); SCENES.push(DUNGEON); }
-if (DND.on) dndAdd();
 /* the d20 */
 FLYTYPES.push({id:'d20',hue:2,path:'bounce',cap:'roll me',art:['   /\\   ','  /20\\  ',' /____\\ '],hit(){ rollD20(); }});
 const D20=()=>FLYTYPES.find(t=>t.id==='d20');
@@ -3081,14 +3086,219 @@ function rollD20(){ const r=1+floor(rnd()*20), tot=r+DND.mod; sfx(diceFx);
   else { big('d20: '+r,47); vibes(r*3,'ROLLED A '+r,true); } }
 function dndUnlock(){ if (DND.on) return; DND.on=true; try { localStorage.setItem('critterRaveDnD','1'); } catch(e){}
   dndAdd(); vibes(500,'NATURAL 20: THE DUNGEON OPENS',true); trophy('dnd'); if (!DND.mod) trophy('nat20');
-  toast('A PORTAL TO THE DUNGEON OPENS!  BRAMBLE the owlbear, GLOOP the gelatinous cube and CHESTER the mimic join the crew',2);
+  toast('A PORTAL TO THE DUNGEON OPENS!  12 dungeon monsters join the crew: open the crew panel (C) or try the DUNGEON CRAWL scene',2);
   sfx(airhorn); confetti(200,true); fogBurst=max(fogBurst,1); wipeT=T;
   for (let k=0;k<3;k++) setTimeout(()=>setSlot(k,DND.base+k),400+k*500); }
 /* all three on stage */
-function dndTick(){ if (!DND.on || SAVER.on) return; if (DND.names.every(n=>SLOT.some(ri=>ROSTER[ri].name===n))) trophy('party3'); }
+function dndTick(){ if (!DND.on || SAVER.on) return; if (SLOT.every(ri=>ri>=DND.base)) trophy('party3');
+  let add=false; SLOT.forEach(ri=>{ if (ri>=DND.base && !DNDSEEN.has(ROSTER[ri].name)){ DNDSEEN.add(ROSTER[ri].name); add=true; } });
+  if (add){ try { localStorage.setItem('critterRaveDnDSeen',[...DNDSEEN].join(',')); } catch(e){} if (DNDSEEN.size>=MONSTERS.length) trophy('bestiary'); } }
 /* the hat: a bard's feathered cap */
 function bardHat(hx,hy,hz,G){ U(ell(hx,hy-0.4,hz+0.02,0.44,0.15,0.52),G.hatM); U(ell(hx,hy-0.3,hz+0.02,0.5,0.06,0.58),G.hatM);
   U(cap(hx,hy,hz,[0.22,0.48,-0.12],[0.55,1.0,-0.5],0.055,0.012),HUE0+2); }
+
+/* ---------------- THE DUNGEON, part 2: nine more monsters (all from the open D&D rules, the SRD) ---------------- */
+/* voices */
+function yip(){ const t=AC.currentTime; [0,0.11,0.2].forEach((dl,i)=>{ const o=osc('square',900+i*120,t+dl,0.07,filt('bandpass',1800,2,vca(t+dl,0.12,0.003,0.06))); o.frequency.exponentialRampToValueAtTime(1400+i*150,t+dl+0.05); }); }
+function roar(){ const t=AC.currentTime, f=filt('lowpass',900,4,vca(t,0.3,0.05,0.9)); const o=osc('sawtooth',140,t,1,f); o.frequency.exponentialRampToValueAtTime(60,t+0.9);
+  f.frequency.exponentialRampToValueAtTime(300,t+0.9); noise(t,0.8,filt('bandpass',500,1,vca(t,0.18,0.04,0.7))); }
+function cackle(){ const t=AC.currentTime; for (let i=0;i<6;i++){ const tt=t+i*0.075, o=osc('square',1100-i*60+(i&1)*200,tt,0.06,filt('bandpass',1600,3,vca(tt,0.1,0.003,0.05))); o.frequency.exponentialRampToValueAtTime(700,tt+0.05); } }
+function mwaha(){ const t=AC.currentTime; [0,0.22,0.44,0.7].forEach((dl,i)=>{ const o=osc('sawtooth',[330,294,262,196][i],t+dl,0.2,filt('lowpass',1400,3,vca(t+dl,0.12,0.01,0.18))); o.detune.value=-30; }); }
+function moo(){ const t=AC.currentTime, o=osc('sawtooth',110,t,0.9,filt('lowpass',600,6,vca(t,0.26,0.08,0.8))); o.frequency.linearRampToValueAtTime(140,t+0.3); o.frequency.exponentialRampToValueAtTime(70,t+0.85);
+  noise(t,0.25,filt('highpass',1500,0,vca(t,0.1,0.01,0.2))); }
+function hiss(){ const t=AC.currentTime; noise(t,0.7,filt('highpass',4500,1,vca(t,0.16,0.08,0.6))); noise(t+0.15,0.5,filt('bandpass',7000,2,vca(t+0.15,0.1,0.05,0.4))); }
+function creak(){ const t=AC.currentTime, o=osc('sawtooth',70,t,1.1,filt('bandpass',400,8,vca(t,0.22,0.2,0.9))); o.frequency.linearRampToValueAtTime(95,t+0.5); o.frequency.linearRampToValueAtTime(60,t+1.05); }
+function chime(){ const t=AC.currentTime; [0,4,7,12,16].forEach((n,i)=>{ const tt=t+i*0.06, g=vca(tt,0.06,0.003,0.6); if (DSEND) g.connect(DSEND); osc('sine',mtof(84+n),tt,0.6,g); }); }
+/* moves */
+function mvTrap(c,s,b){ const d=c.d, p=fract(b/4);
+  if (p<0.75){ const f=sin(TAU*b*4); s[S_RY]=-0.32; s[S_LZ]=0.35; s[S_HP]=0.35; s[S_HY]=0.3*sin(PI*b/2);
+    setv(s,S_HL,-0.25,d.ank+0.3+0.05*f,0.5); setv(s,S_HRt,0.25,d.ank+0.3-0.05*f,0.5); stand(s,d,0.38); }
+  else { const k=sin(PI*(p-0.75)/0.25); s[S_RY]=0.3*k; s[S_HP]=-0.25*k; const y=d.hipY+d.torso+0.7*k+s[S_RY];
+    setv(s,S_HL,-0.55,y,0.2); setv(s,S_HRt,0.55,y,0.2); setv(s,S_FL,-0.3,d.ank+0.3*k,0.05); setv(s,S_FR,0.3,d.ank+0.3*k,0.05); } }
+function mvWorship(c,s,b){ const d=c.d, q=abs(sin(PI*b)); s[S_LZ]=0.55*q; s[S_RY]=-0.14*q; s[S_HP]=0.35*q;
+  const y=d.hipY+d.torso+0.55-0.45*q; setv(s,S_HL,-0.32,y,0.4+0.35*q); setv(s,S_HRt,0.32,y,0.4+0.35*q); stand(s,d,0.3); }
+function mvFlap(c,s,b){ const d=c.d, w=sin(TAU*b), up=0.18*max(0,w); s[S_X]=0.5+0.5*w; s[S_RY]=up; s[S_HP]=-0.1*w;
+  const y=d.hipY+d.torso-0.1+0.3*w+up; setv(s,S_HL,-(d.shW+0.45),y,0.1); setv(s,S_HRt,d.shW+0.45,y,0.1);
+  setv(s,S_FL,-0.25,d.ank+up,0.05); setv(s,S_FR,0.25,d.ank+up,0.05); }
+function mvBreath(c,s,b){ const d=c.d, p=fract(b/2);
+  if (p<0.5){ const k=sm(p/0.5); s[S_LZ]=-0.15*k; s[S_HP]=-0.35*k; s[S_RY]=0.05*k; s[S_X]=0;
+    setv(s,S_HL,-(d.shW+0.2),d.hipY+d.torso*0.7,0.1); setv(s,S_HRt,d.shW+0.2,d.hipY+d.torso*0.7,0.1); }
+  else { const k=sin(PI*(p-0.5)/0.5); s[S_LZ]=0.3*k; s[S_HP]=0.15; s[S_RY]=-0.1*k; s[S_X]=0.25+0.75*k;
+    setv(s,S_HL,-0.4,d.hipY+d.torso*0.8,0.5); setv(s,S_HRt,0.4,d.hipY+d.torso*0.8,0.5); }
+  stand(s,d,0.45); }
+function mvSummon(c,s,b){ const d=c.d, w=sin(TAU*b*2), f=sin(PI*b); s[S_RY]=0.12+0.08*f; s[S_LZ]=-0.1; s[S_HP]=-0.25;
+  const y=d.hipY+d.torso+0.85+s[S_RY]; setv(s,S_HL,-(0.45+0.12*w),y+0.08*w,0.4); setv(s,S_HRt,0.45-0.12*w,y-0.08*w,0.4); stand(s,d,0.2); }
+function mvLevitate(c,s,b){ const d=c.d, h=0.45+0.12*sin(PI*b/2); s[S_RY]=h; s[S_LX]=0.1*sin(PI*b/2); s[S_HR]=0.1*sin(PI*b/2);
+  const y=d.hipY+0.45+h; setv(s,S_HL,-(d.shW+0.35),y,0.25); setv(s,S_HRt,d.shW+0.35,y,0.25);
+  setv(s,S_FL,-0.15,d.ank+h-0.05,0); setv(s,S_FR,0.15,d.ank+h-0.05,0); }
+function mvCapeHide(c,s,b){ const d=c.d, w=sin(PI*b/2); s[S_LZ]=-0.08; s[S_HY]=0.35*w; s[S_RY]=-0.05*abs(sin(PI*b)); s[S_YAW]=-0.2;
+  setv(s,S_HRt,-0.1,d.hipY+d.torso+0.45,0.45); setv(s,S_HL,-(d.shW+0.15),d.hipY+0.2,0); stand(s,d,0.3); }
+function mvWaltz(c,s,b){ const d=c.d, w=sin(PI*b); s[S_YAW]=0.55*sin(PI*b/2); s[S_RY]=0.06*abs(w); s[S_HR]=-0.12*sin(PI*b/2);
+  const y=d.hipY+d.torso; setv(s,S_HL,-0.55,y+0.25,0.35); setv(s,S_HRt,0.25,y-0.1,0.4);
+  setv(s,S_FL,-0.25,d.ank,0.05+0.18*w); setv(s,S_FR,0.25,d.ank,0.05-0.18*w); }
+function mvSneak(c,s,b){ const d=c.d, w=sin(PI*b); s[S_RY]=-0.25; s[S_LZ]=0.2; s[S_LX]=0.15*sin(PI*b/2); s[S_HY]=0.6*sin(PI*b/4); s[S_HP]=0.1;
+  setv(s,S_FL,-0.25,d.ank+0.25*max(0,w),0.1+0.2*w); setv(s,S_FR,0.25,d.ank+0.25*max(0,-w),0.1-0.2*w);
+  const y=d.hipY+d.torso*0.6+s[S_RY]; setv(s,S_HL,-0.3,y,0.45); setv(s,S_HRt,0.3,y,0.45); }
+function mvShiny(c,s,b){ const d=c.d, j=0.18*abs(sin(TAU*b)); s[S_RY]=j; s[S_HP]=-0.15; s[S_HR]=0.2*sin(PI*b);
+  const y=d.hipY+d.torso+0.25+j; setv(s,S_HL,-0.1,y,0.5); setv(s,S_HRt,0.1,y,0.5);
+  setv(s,S_FL,-0.25,d.ank+j,0.05); setv(s,S_FR,0.25,d.ank+j,0.05); }
+function mvCharge(c,s,b){ const d=c.d, p=fract(b/2);
+  if (p<0.5){ s[S_LZ]=0.45; s[S_HP]=0.45; s[S_RY]=-0.15; setv(s,S_HL,-0.45,d.hipY+0.1,0.35); setv(s,S_HRt,0.45,d.hipY+0.1,0.35);
+    setv(s,S_FL,-0.35,d.ank,0.15); setv(s,S_FR,0.35,d.ank+0.15*abs(sin(TAU*b*2)),0.1-0.4*fract(b*2)); }
+  else { const k=sin(PI*(p-0.5)/0.5); s[S_LZ]=0.45+0.25*k; s[S_HP]=0.5; s[S_RY]=-0.15+0.1*k;
+    setv(s,S_HL,-0.35,d.hipY+d.torso*0.7,0.4+0.4*k); setv(s,S_HRt,0.35,d.hipY+d.torso*0.7,0.4+0.4*k);
+    setv(s,S_FL,-0.35,d.ank,0.25*k); setv(s,S_FR,0.35,d.ank,-0.2*k); } }
+function mvFlex(c,s,b){ const d=c.d, q=abs(sin(PI*b)); s[S_RY]=-0.1+0.05*q; s[S_YAW]=0.3*sin(PI*b/2); s[S_HR]=0.15*sin(PI*b/2); s[S_HP]=-0.1;
+  const y=d.hipY+d.torso+0.4+0.12*q; setv(s,S_HL,-(d.shW+0.2),y,0.05); setv(s,S_HRt,d.shW+0.2,y,0.05); stand(s,d,0.48); }
+function mvVogue(c,s,b){ const d=c.d, a=PI*b/2, y=d.hipY+d.torso+0.35; s[S_HY]=0.35*sin(a); s[S_HR]=-0.2*sin(a); s[S_LX]=0.12*sin(PI*b);
+  setv(s,S_HL,-0.25+0.22*cos(a),y+0.22*sin(a),0.45); setv(s,S_HRt,0.25+0.22*cos(a+PI),y+0.22*sin(a+PI),0.45); stand(s,d,0.15); }
+function mvDip(c,s,b){ const d=c.d, p=fract(b/4);
+  if (p<0.75){ const w=sin(PI*b); s[S_LX]=0.12*w; s[S_HY]=-0.2*w; setv(s,S_HL,-(d.shW+0.15),d.hipY+0.1,0); setv(s,S_HRt,d.shW+0.15,d.hipY+0.1,0);
+    setv(s,S_FL,-0.06,d.ank+0.08*max(0,w),0.15*w); setv(s,S_FR,0.06,d.ank+0.08*max(0,-w),-0.15*w); }
+  else { const k=sm((p-0.75)/0.25); s[S_RY]=-0.6*k; s[S_LZ]=-0.5*k; s[S_HP]=-0.5*k;
+    setv(s,S_HL,-0.8,d.hipY+d.torso+0.4,-0.2); setv(s,S_HRt,0.6,d.hipY+d.torso+0.6,0.2);
+    setv(s,S_FL,-0.25,d.ank,-0.05); setv(s,S_FR,0.3,d.ank,0.6*k); } }
+function mvGaze(c,s,b){ const d=c.d, k=floor(b)&3, y=d.hipY+d.torso; s[S_HP]=-0.05;
+  if (k===0){ setv(s,S_HL,-0.7,y+0.8,0.1); setv(s,S_HRt,0.7,y+0.8,0.1); s[S_LX]=0.1; }
+  else if (k===1){ setv(s,S_HRt,0.25,y+0.2,0.9); setv(s,S_HL,-(d.shW+0.1),d.hipY+0.15,0); s[S_YAW]=0.3; s[S_LZ]=0.12; }
+  else if (k===2){ setv(s,S_HL,-0.3,y+0.6,0.1); setv(s,S_HRt,0.3,y+0.6,0.1); s[S_HR]=0.25; s[S_LX]=-0.12; }
+  else { setv(s,S_HL,0.15,y-0.2,0.35); setv(s,S_HRt,-0.15,y-0.15,0.4); s[S_YAW]=-0.25; s[S_HP]=0.1; }
+  stand(s,d,0.3); }
+function mvGrow(c,s,b){ const d=c.d, p=fract(b/4), k=sm(p); s[S_RY]=-0.2+0.35*k; s[S_HP]=-0.3*k; s[S_LX]=0.06*sin(PI*b);
+  const y=d.hipY+d.torso+0.1+1.0*k+s[S_RY]; setv(s,S_HL,-(0.3+0.6*k),y,0.1); setv(s,S_HRt,0.3+0.6*k,y,0.1); stand(s,d,0.35); }
+function mvLure(c,s,b){ const d=c.d, sh=0.6*sin(PI*b/4); s[S_HX]=sh; s[S_RY]=0.15*sin(PI*b); const y=d.hipY+d.torso+s[S_RY];
+  setv(s,S_HRt,sh+0.3+0.2*sin(TAU*b),y+0.2,0.6); setv(s,S_HL,sh-0.5+0.3*cos(PI*b),y+0.3*sin(PI*b),0.2); stand(s,d,0.2); }
+/* hats */
+function crownHat(hx,hy,hz,G){ U(torY(hx,hy-0.36,hz,0.27,0.045),83);
+  for (let i=0;i<5;i++){ const a=-PI/2+(i-2)*0.55, px=0.27*sin(a+PI/2), pz=0.27*cos(a+PI/2); U(cap(hx,hy,hz,[px,0.36,pz],[px*1.1,0.62,pz*1.1],0.05,0.012),83); }
+  U(sph(hx,hy,hz,[0,0.38,0.29],0.06),HUE0+4); }
+function snakeHat(hx,hy,hz,G){ for (let i=0;i<7;i++){ const a=-1.2+i*0.4, sa=sin(a), ca=cos(a), w=0.08*sin(T*6+i*1.7), w2=0.06*cos(T*5+i*2.3);
+  const b0=[0.38*sa,0.22+0.14*ca,-0.08], b1=[b0[0]+0.25*sa+w,b0[1]+0.3,b0[2]-0.18], b2=[b1[0]+0.18*sa+w2,b1[1]+0.08,b1[2]+0.2], m=(i&1)?78:93;
+  U(cap(hx,hy,hz,b0,b1,0.06,0.05),m); U(cap(hx,hy,hz,b1,b2,0.05,0.045),m); U(ell(hx-b2[0],hy-b2[1],hz-b2[2]-0.04,0.06,0.05,0.09),m); } }
+function leafHat(hx,hy,hz,G){ const L=[[0,0.62,0,0.36],[-0.35,0.5,0.05,0.27],[0.35,0.5,0.05,0.27],[0,0.55,-0.32,0.3],[-0.2,0.85,-0.1,0.25],[0.22,0.82,-0.08,0.24],[0,0.95,0.1,0.2]];
+  L.forEach((l,i)=>{ const d=sphA(hx,hy,hz,l)+0.03*sin(hx*14+T)*sin(hy*13); if (d<Bd) U(d,(fract(hx*3+hy*4+hz*2)<0.12)?HUE0+10:(i&1)?93:100); }); }
+function slickHat(hx,hy,hz,G){ const H=G.head, ax=abs(hx), d=max(ell(hx,hy-0.03,hz-0.02,H[0]+0.04,H[1]+0.05,H[2]+0.03),(0.06+0.32*max(0,hz)-0.3*ax)-hy); U(d,10); }
+/* body and head extras */
+function fangs(hx,hy,hz,ax){ U(cap(ax,hy,hz,[0.08,-0.2,0.37],[0.08,-0.32,0.35],0.03,0.008),18); }
+function noseRing(hx,hy,hz){ const q=sqrt(hx*hx+(hy+0.27)*(hy+0.27))-0.09; U(sqrt(q*q+(hz-0.6)*(hz-0.6))-0.022,83); }
+function wings(c,G,x,y,z,flap){ const P=c.P, C=P.chest; if (sph(x,y,z,[C[0],C[1]+0.4,C[2]-0.4],1.9)>Bd) return;
+  const a=0.3+0.08*sin(T*3)+flap*0.75, ca=cos(a), sa=sin(a), L=1.35;
+  for (const sd of [-1,1]){ const dx=(x-(C[0]+sd*0.2))*sd, dy=y-(C[1]+0.05), dz=z-(C[2]-0.38), u=dx*ca+dy*sa, v=-dx*sa+dy*ca;
+    const uu=clamp(u,0,L); U(sqrt((u-uu)*(u-uu)+v*v+dz*dz)-0.05,G.fur);
+    const m=0.75*sin(PI*clamp(u/L,0,1))*(0.85+0.15*cos(u*10)), d2=max(max(v,-(v+m)),max(-u,u-L));
+    U(max(d2,abs(dz)-0.025)*0.7,13); } }
+function fire(c,x,y,z){ const s=c.spec, P=c.P; if (curMove(c)[1]!==mvBreath || s[S_X]<0.3) return; const k=s[S_X];
+  const O=[P.head[0]+P.hf[0]*0.7-P.hu[0]*0.15,P.head[1]+P.hf[1]*0.7-P.hu[1]*0.15,P.head[2]+P.hf[2]*0.7-P.hu[2]*0.15], n=1.4*k;
+  const E=[O[0]+P.hf[0]*n,O[1]+P.hf[1]*n+0.1,O[2]+P.hf[2]*n]; let d=cap(x,y,z,O,E,0.05,0.28*k);
+  if (d<Bd+0.1){ d-=0.07*sin(x*13+T*30)*sin(y*11-T*25); const dx=x-O[0], dy=y-O[1], dz=z-O[2], t=(dx*P.hf[0]+dy*P.hf[1]+dz*P.hf[2])/max(0.1,n);
+    U(d,t<0.3?HUE0+2:t<0.65?HUE0+1:HUE0+0,98); } }
+function cape(c,G,x,y,z){ const P=c.P, C=P.chest, top=C[1]+0.15, bot=0.3, t=clamp((y-bot)/(top-bot),0,1);
+  const xc=P.pelvis[0]+(C[0]-P.pelvis[0])*t*1.4, zc=C[2]-0.52-0.3*(1-t)-0.1*sin(T*2+y*2), w=0.5+0.4*(1-t), h=(top-bot)/2;
+  const d=max(max(abs(x-xc)-w,abs(y-(top+bot)/2)-h),abs(z-zc)-0.03)*0.8; if (d<Bd) U(d,z>zc?13:10);
+  U(ell(x-C[0],y-(C[1]+0.5),z-(C[2]-0.32),0.45,0.32,0.04),13); }
+function coin(c,x,y,z){ if (curMove(c)[1]!==mvShiny) return; const P=c.P, m=[(P.haL[0]+P.haR[0])/2,(P.haL[1]+P.haR[1])/2+0.12,(P.haL[2]+P.haR[2])/2+0.05];
+  U(ell(x-m[0],y-m[1],z-m[2],0.11,0.11,0.03),83); }
+/* FLICKER: a will-o'-wisp is a floating ball of light; its hands are two little motes */
+function evWisp(c,G){ const P=c.P, x=LX, y=LY, z=LZ, r=0.5+0.06*KICK, C=[P.chest[0],P.chest[1]+0.15+0.08*sin(T*2.3),P.chest[2]];
+  let d=sph(x,y,z,C,r); if (d<Bd+0.1){ d+=0.03*sin(x*9+T*7)*sin(y*8-T*6)*sin(z*7+T*5); const n=hash(floor(x*6+T*3)*13+floor(y*6)*7+floor(z*6)); U(d,n>0.7?HUE0+5:HUE0+6,n>0.85?98:99); }
+  for (const sd of [-1,1]) U(sph(x,y,z,[C[0]+sd*0.17,C[1]+0.08,C[2]+r-0.07],0.085),10);
+  U(cap(x,y,z,C,[C[0]+0.25*sin(T*2.7),C[1]-1.05,C[2]-0.25],r*0.7,0.02),HUE0+7,98);
+  U(sph(x,y,z,P.haL,0.13),HUE0+5,98); U(sph(x,y,z,P.haR,0.13),HUE0+5,98); U(sph(x,y,z,P.elL,0.06),HUE0+4,98); U(sph(x,y,z,P.elR,0.06),HUE0+4,98); }
+MONSTERS.push(
+ {name:'SNIK',animal:'kobold',scene:'TRAP',tagHue:1,popHue:1,sfx:yip,pch:['^','!'],tagDy:1.2,R:2.4,
+  blurb:'tiny dragon-worshipping kobold who makes trap music (and actual traps)',
+  moves:[['SET A TRAP',mvTrap],['WORSHIP',mvWorship],['GUN FINGERS',mvGunFingers]],
+  lines:['IT IS A TRAP (BEAT)','for the great dragon!!','yip yip!','mind the tripwire','808s and pit traps','SNIK SNIK'],
+  d:dd({hipY:0.9,torso:0.7,neck:0.45,shW:0.38,hipW:0.2,L1:0.38,L2:0.38,A1:0.38,A2:0.36,ank:0.16}),
+  sp:{head:[0.36,0.34,0.4],fur:91,hb:1.2,snout:{a:[0,-0.08,0.25],b:[0,-0.16,0.7],r0:0.2,r1:0.09,m:91},nose:[0.06,-0.12,0.74,0.035,10],mouth:1,
+   eye:[0.18,0.08,0.3,0.06],eyeM:24,horns:{p:[[0.15,0.25,-0.1],[0.22,0.42,-0.3],[0.24,0.48,-0.52]],r:[0.07,0.05,0.015],m:77},
+   body:[0.36,0.4],top:77,belly:94,hip:[0.36,0.26,0.3],bot:70,legM:91,leg:[0.13,0.11,0.09],foot:[0.15,0.1,0.28],shoe:91,arm:[0.11,0.1,0.08],sleeve:91,fore:91,hand:[0.1,91],
+   tail:{R:[0.14,0.12,0.1,0.08,0.05,0.02],len:1.0,drop:0.35,up:0.4,sw:0.3,m:91}}},
+ {name:'EMBER',animal:'red dragon',scene:'POWER METAL',tagHue:0,popHue:0,sfx:roar,pch:['^','*','!'],tagDy:1.5,R:2.8,
+  blurb:'a red dragon wyrmling with a hoard of vinyl and a power metal habit',
+  moves:[['WING FLAP',mvFlap],['FIRE BREATH',mvBreath],['AIR GUITAR',mvAirGuitar,{prop:2}]],
+  lines:['FWOOOSH','DRAGONFORCE!!!','my hoard is all vinyl','HORNS UP, WINGS OUT','*sits on gold*','hotter. HOTTER.'],
+  d:dd({hipY:1.15,torso:0.9,neck:0.7,shW:0.5,hipW:0.26,L1:0.46,L2:0.46,A1:0.44,A2:0.42}),
+  sp:{head:[0.4,0.36,0.44],fur:6,hb:1.4,snout:{a:[0,-0.08,0.3],b:[0,-0.14,0.85],r0:0.24,r1:0.13,m:6},nose:[0.08,-0.06,0.9,0.04,10],mouth:1,
+   eye:[0.2,0.1,0.32,0.065],eyeM:24,horns:{p:[[0.18,0.28,-0.05],[0.3,0.5,-0.4],[0.32,0.55,-0.8]],r:[0.09,0.06,0.015],m:77},
+   ears:{a:[0.34,0.05,-0.1],b:[0.55,0.15,-0.35],r0:0.07,r1:0.015,m:13},neck:[0.16,6],
+   body:[0.48,0.52],top:6,belly:83,hip:[0.44,0.32,0.36],bot:6,leg:[0.18,0.16,0.13],foot:[0.2,0.12,0.32],shoe:6,arm:[0.15,0.13,0.11],sleeve:6,fore:6,hand:[0.12,6],
+   tail:{R:[0.2,0.16,0.12,0.09,0.06,0.025],len:1.5,drop:0.4,up:0.7,sw:0.35,m:6,tip:13},
+   x:(c,G,x,y,z)=>{ wings(c,G,x,y,z,curMove(c)[1]===mvFlap?c.spec[S_X]:0); fire(c,x,y,z); }}},
+ {name:'MORT',animal:'lich',scene:'DUNGEON SYNTH',tagHue:9,popHue:4,sfx:organ,pch:['+','~'],tagDy:1.5,R:2.5,
+  blurb:'an undead wizard who has been making dungeon synth tapes for nine hundred years',
+  moves:[['DARK RITUAL',mvSummon],['LEVITATE',mvLevitate],['GRAVE SWAY',mvSway]],
+  lines:['i have seen ten thousand raves','my phylactery is a usb stick','RISE, MY MINIONS (to the floor)','eternal. like this kick drum.','*rattles*','death is just a long break'],
+  d:dd({hipY:1.2,torso:0.9,neck:0.6,shW:0.44,hipW:0.22,A1:0.48,A2:0.46}),
+  sp:{head:[0.36,0.4,0.38],fur:76,hb:1.2,nose:[0,-0.08,0.36,0.06,10],mouth:1,eye:[0.15,0.08,0.28,0.085],eyeM:HUE0+4,hat:'crown',
+   collar:[0.34,0.07,83],body:[0.46,0.52],top:90,belly:11,hip:[0.5,0.36,0.42],bot:90,legM:90,shinM:90,flare:90,leg:[0.16,0.16,0.16],foot:[0.16,0.1,0.28],shoe:10,
+   arm:[0.15,0.08,0.06],sleeve:90,fore:76,hand:[0.09,76]}},
+ {name:'VELVET',animal:'vampire',scene:'DARKWAVE',tagHue:10,popHue:0,sfx:mwaha,pch:['v','+'],tagDy:1.35,R:2.5,
+  blurb:'a centuries-old vampire who only comes out for darkwave nights (and only after dark)',
+  moves:[['CAPE SWIRL',mvSpin],['CAPE HIDE',mvCapeHide],['DARK WALTZ',mvWaltz]],
+  lines:['i vant to dance','MWAHAHA','is it sunrise yet? (please no)','i never drink... juice','the night is young (i am not)','*swishes cape*'],
+  d:dd({hipY:1.2,torso:0.88,neck:0.6,shW:0.46,hipW:0.22}),
+  sp:{head:[0.38,0.42,0.4],fur:12,hb:1.2,nose:[0,-0.04,0.42,0.05,12],mouth:1,eye:[0.16,0.08,0.33,0.06],eyeM:13,hat:'slick',
+   ears:{a:[0.34,0.05,-0.05],b:[0.48,0.3,-0.1],r0:0.08,r1:0.015,m:12},
+   body:[0.44,0.48],top:10,belly:18,hip:[0.4,0.3,0.32],bot:10,leg:[0.14,0.12,0.11],foot:[0.16,0.1,0.32],shoe:8,arm:[0.14,0.12,0.1],sleeve:10,fore:10,hand:[0.11,12],
+   hx:(hx,hy,hz,ax)=>fangs(hx,hy,hz,ax),x:(c,G,x,y,z)=>cape(c,G,x,y,z)}},
+ {name:'GRIZ',animal:'goblin',scene:'HYPERPOP',tagHue:3,popHue:3,sfx:cackle,pch:['$','!','?'],tagDy:1.2,R:2.4,
+  blurb:'chaotic goblin in full goblin mode: hyperpop, shiny things, no rules',
+  moves:[['GOBLIN MODE',mvFlail],['SNEAKY SNEAKY',mvSneak],['SHINY!!',mvShiny]],
+  lines:['SHINY!!!','gimme gimme gimme','goblin mode: ON','hehehehehe','that is MY glowstick now','nyehehe'],
+  d:dd({hipY:0.95,torso:0.7,neck:0.45,shW:0.38,hipW:0.2,L1:0.4,L2:0.4,A1:0.42,A2:0.4,ank:0.16}),
+  sp:{head:[0.42,0.38,0.38],fur:93,hb:1.3,nose:[0,-0.06,0.44,0.12,93],mouth:1,eye:[0.17,0.12,0.3,0.075],eyeM:24,
+   ears:{a:[0.32,0.1,-0.02],b:[0.85,0.3,-0.12],r0:0.13,r1:0.02,m:93},
+   body:[0.36,0.42],top:77,hstripe:70,hip:[0.36,0.26,0.3],bot:70,legM:93,leg:[0.11,0.1,0.09],foot:[0.17,0.1,0.3],shoe:93,arm:[0.11,0.1,0.08],sleeve:93,fore:93,hand:[0.11,93],
+   x:(c,G,x,y,z)=>coin(c,x,y,z)}},
+ {name:'BRONK',animal:'minotaur',scene:'HARD TECHNO',tagHue:2,popHue:1,sfx:moo,pch:['!','#'],tagDy:1.7,R:2.9,
+  blurb:'lives in a labyrinth, which is a warehouse rave with extra corridors',
+  moves:[['CHARGE',mvCharge],['STOMP',mvStomp],['FLEX',mvFlex]],
+  lines:['MOOOOO (HARDER)','the labyrinth IS the club','i am not lost, i am raving','HOOVES UP','*snorts*','140 is too slow'],
+  d:dd({hipY:1.25,torso:1.05,neck:0.6,shW:0.7,hipW:0.3,L1:0.52,L2:0.5,A1:0.5,A2:0.48}),
+  sp:{head:[0.5,0.48,0.5],fur:70,hb:1.8,muzzle:{c:[0,-0.16,0.36],r:[0.34,0.24,0.26],m:72},nose:[0.1,-0.12,0.6,0.05,10],eye:[0.24,0.14,0.36,0.06],eyeM:13,
+   ears:{a:[0.4,0.15,0],b:[0.72,0.1,0.05],r0:0.1,r1:0.04,m:70},horns:{p:[[0.3,0.32,0],[0.75,0.5,0.1],[0.85,0.95,0.25]],r:[0.12,0.08,0.025],m:73},
+   body:[0.62,0.68],top:70,belly:72,hip:[0.55,0.36,0.42],bot:10,legM:70,leg:[0.22,0.2,0.17],foot:[0.2,0.14,0.28],shoe:10,arm:[0.24,0.22,0.18],sleeve:70,fore:70,hand:[0.18,70],
+   tail:{R:[0.06,0.05,0.04,0.09],len:0.6,drop:0.45,m:70,tip:10},hx:(hx,hy,hz)=>noseRing(hx,hy,hz)}},
+ {name:'GORGIA',animal:'medusa',scene:'BALLROOM',tagHue:4,popHue:4,sfx:hiss,pch:['~','s'],tagDy:1.6,R:2.5,
+  blurb:'ballroom legend: strike a pose and everyone freezes. literally. they turn to stone',
+  moves:[['VOGUE HANDS',mvVogue],['DEATH DROP',mvDip],['STONE GAZE',mvGaze]],
+  lines:['STRIKE A POSE','sssslay','do not look me in the eye, darling','category is: PETRIFIED','tens across the board','my hair has opinions'],
+  d:dd({hipY:1.22,torso:0.85,neck:0.65,shW:0.42,hipW:0.2,L1:0.52,L2:0.52}),
+  sp:{head:[0.36,0.4,0.38],fur:75,hb:1.4,nose:[0,-0.04,0.38,0.05,75],mouth:1,eye:[0.15,0.08,0.31,0.065],eyeM:24,hat:'snakes',
+   collar:[0.3,0.06,83],body:[0.4,0.44],top:83,hip:[0.4,0.3,0.32],bot:83,legM:75,shinM:75,flare:83,leg:[0.12,0.1,0.08],foot:[0.14,0.12,0.28],shoe:83,
+   arm:[0.12,0.1,0.08],sleeve:75,fore:75,hand:[0.1,75]}},
+ {name:'OAKLEY',animal:'treant',scene:'ORGANIC HOUSE',tagHue:4,popHue:3,sfx:creak,pch:['*','.'],tagDy:2.1,R:2.8,
+  blurb:'a walking tree who plays very slow, very earthy organic house. been dancing since the ice age',
+  moves:[['GROW',mvGrow],['SWAY IN THE WIND',mvSway],['ROOT STOMP',mvStomp]],
+  lines:['hrrrrm. nice beat.','*creaks to the rhythm*','touch grass? i AM grass','i have roots in this scene','leaf it to me','photosynthesizing'],
+  d:dd({hipY:1.4,torso:1.1,neck:0.55,shW:0.58,hipW:0.28,L1:0.58,L2:0.56,A1:0.62,A2:0.6}),
+  sp:{head:[0.42,0.52,0.4],fur:97,face:[103,0.1,0.2],hb:2.0,eye:[0.16,0.12,0.32,0.06],eyeM:24,mouth:1,hat:'leaves',
+   beard:{a:[0,-0.35,0.3],b:[0,-0.8,0.28],r0:0.14,r1:0.04,m:100},
+   body:[0.5,0.56],top:97,stripe:103,hip:[0.48,0.34,0.4],bot:97,leg:[0.22,0.2,0.2],foot:[0.28,0.12,0.36],shoe:103,arm:[0.15,0.12,0.09],sleeve:97,fore:97,hand:[0.16,100]}},
+ {name:'FLICKER',animal:"will-o'-wisp",scene:'TRANCE',tagHue:6,popHue:6,sfx:chime,pch:['*','o','.'],tagDy:1.0,R:2.4,
+  blurb:'a floating ball of light that lures ravers deeper into the forest (the forest is a trance tent)',
+  moves:[['LURE',mvLure],['HANDS UP',mvHands],['GLOW TRAIL',mvGlow]],
+  lines:['follow the light...','this way! THIS WAY!','*flickers on the beat*','i am basically a lightshow','trance is a state of mind','~shimmer~'],
+  d:dd({hipY:1.35,torso:0.7,neck:0.4,shW:0.5,hipW:0.2,A1:0.5,A2:0.5}),
+  sp:{form:'wisp',hip:[0.3,0.2,0.3]}});
+Object.assign(BANDPARTS,{
+  SNIK:['trap hats',(t,st,bar,C)=>{ if (st%2) return; tamb(t,0.05); if ((bar&1)&&st>=12) for (let k=1;k<3;k++) tamb(t+k*C.s16/1.5,0.035); return true; }],
+  EMBER:['power chords',(t,st,bar,C)=>{ if (st!==0 && st!==8 && !(st===6&&(bar&1))) return; const r=C.K+C.ch[0]; gtr(t,[r,r+7,r+12],C.s16*3,0.045); return true; }],
+  MORT:['dungeon organ',(t,st,bar,C)=>{ if (st!==0 || (bar&1)) return; organPad(t,C.ch.map(n=>C.K+n),C.s16*30,0.025); return true; }],
+  VELVET:['harpsichord',(t,st,bar,C)=>{ if (st%2) return; const ns=[C.ch[0],C.ch[1],C.ch[2],C.ch[1]+12]; lead(t,C.K+24+ns[(st/2)%4],C.s16*1.2,0.028,0.25); return true; }],
+  GRIZ:['hyperpop synth',(t,st,bar,C)=>{ if (st%3) return; lead(t,C.K+36+C.ch[(st/3)%3]+((bar&1)?12:0),C.s16*0.8,0.025,0.5); return true; }],
+  BRONK:['war drums',(t,st,bar,C)=>{ if (st!==0 && st!==6 && st!==10 && !(st===14&&(bar&1))) return; const o=osc('sine',95,t,0.32,vca(t,0.3,0.002,0.3)); o.frequency.exponentialRampToValueAtTime(48,t+0.3); return true; }],
+  GORGIA:['vogue snaps',(t,st,bar,C)=>{ if (st!==4 && st!==12 && !(st===14&&(bar&1))) return; noise(t,0.03,filt('bandpass',2600,4,vca(t,0.3,0.001,0.03))); return true; }],
+  OAKLEY:['kalimba',(t,st,bar,C)=>{ const i=[0,3,6,10,13].indexOf(st); if (i<0) return; const o=osc('sine',mtof(C.K+24+C.ch[i%3]+(i===4?12:0)),t,C.s16*3,vca(t,0.06,0.002,C.s16*3)); return true; }],
+  FLICKER:['trance supersaw',(t,st,bar,C)=>{ if (st%4!==2) return; strings(t,C.ch.map(n=>C.K+24+n),C.s16*1.2,0.012); return true; }]});
+/* DUNGEON CRAWL brings a different party of three each time you pick it */
+const PARTIES=[['THE TAVERN',[0,1,2]],['THE DRAGON\'S LAIR',[3,4,7]],['THE CRYPT',[5,6,11]],['THE LABYRINTH',[8,9,10]]];
+DND.party=-1;
+DUNGEON.party=()=>{ DND.party=(DND.party+1)%PARTIES.length; const P=PARTIES[DND.party]; DUNGEON.crew=P[1].map(k=>DND.base+k);
+  setTimeout(()=>toast('DUNGEON CRAWL: '+P[0]+'  ('+P[1].map(k=>MONSTERS[k].name).join(', ')+')  (come back to this scene for the next party)',1),300); };
+const DNDSEEN=new Set(); try { (localStorage.getItem('critterRaveDnDSeen')||'').split(',').filter(Boolean).forEach(n=>DNDSEEN.add(n)); } catch(e){}
+if (DND.on) dndAdd();
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
