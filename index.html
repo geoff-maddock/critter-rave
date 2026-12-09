@@ -912,6 +912,7 @@ function buildGen(c,s,b){ const P=c.P, G=c.sp;
 }
 const sphA=(x,y,z,a)=>{ const dx=x-a[0], dy=y-a[1], dz=z-a[2]; return sqrt(dx*dx+dy*dy+dz*dz)-a[3]; };
 function evGen(c){ const P=c.P, G=c.sp, x=LX, y=LY, z=LZ; let d;
+  if (G.form){ if (G.form==='cube') evCube(c,G); else evChest(c,G); return; }
   const TL=G.tail; if (TL && sph(x,y,z,P.tailC,0.6+TL.len*0.6)<Bd){ const n=P.tailN;
     if (n===1) U(sph(x,y,z,P.tail[0],TL.R[0]),TL.m);
     else for (let i=0;i<n-1;i++) U(cap(x,y,z,P.tail[i],P.tail[i+1],P.tailR[i],P.tailR[i+1]),(TL.tip&&i>=n-3)?TL.tip:TL.m); }
@@ -954,6 +955,7 @@ function evGen(c){ const P=c.P, G=c.sp, x=LX, y=LY, z=LZ; let d;
     const Br=G.beard; if (Br) U(cap(hx,hy,hz,Br.a,Br.b,Br.r0,Br.r1),Br.m);
     const Bk=G.beak; if (Bk){ U(cap(hx,hy,hz,Bk.a,Bk.b,Bk.r0,Bk.r1),Bk.m); if (Bk.c) U(cap(hx,hy,hz,Bk.b,Bk.c,Bk.r1,0.015),Bk.tip); }
     switch (G.hat){
+      case 'bard': bardHat(hx,hy,hz,G); break;
       case 'tam': d=ell(hx,hy-0.34,hz+0.12,0.58,0.3,0.6); if (d<Bd) U(d,hy>0.47?HUE0:hy>0.37?HUE0+2:HUE0+4); break;
       case 'bucket': U(ell(hx,hy-0.36,hz,0.46,0.24,0.46),G.hatM); U(ell(hx,hy-0.27,hz,0.68,0.045,0.68),G.hatM); break;
       case 'band': U(max(abs(ell(hx,hy,hz,H[0]+0.03,H[1]+0.03,H[2]+0.03))-0.03,abs(hy-0.17)-0.05),G.hatM); U(sphA(ax,hy,hz,G.flower),HUE0+10); break;
@@ -1361,7 +1363,7 @@ function flyPos(f){ const p=(T-f.t0)/f.dur, w=f.ty.art[0].length, H=f.ty.art.len
   return [Math.round(x),Math.round(y)]; }
 function updateFlys(){
   for (let i=FLYS.length-1;i>=0;i--) if (T-FLYS[i].t0>FLYS[i].dur) FLYS.splice(i,1);
-  if (T>nextFlyT && !panelOpen()){ if (FLYS.length<2) spawnFly(); nextFlyT=T+8+rnd()*9; }
+  if (T>nextFlyT && !panelOpen()){ if (FLYS.length<2) spawnFly(!DND.on && rnd()<0.3 && !FLYS.some(f=>f.ty.id==='d20') ? D20() : undefined); nextFlyT=T+8+rnd()*9; }
   for (let i=HBURST.length-1;i>=0;i--) if (T-HBURST[i].t0>HBURST[i].life) HBURST.splice(i,1);
   for (let i=STAMPS.length-1;i>=0;i--) if (T-STAMPS[i].t0>STAMPS[i].life) STAMPS.splice(i,1);
 }
@@ -1481,7 +1483,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick(); nightTick(dt); syncTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick(); nightTick(dt); syncTick(); dndTick();
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -2006,22 +2008,23 @@ const HUD=[]; const BTN=[]; let hoverBtn=null;
 const hpush=(r,c,s,m,l)=>HUD.push([r,c,s,m,l]);
 function addBtn(r,c,label,act){ const hot=hoverBtn&&hoverBtn.label===label; hpush(r,c,label,hot?42:41,hot?1:0.85); BTN.push({r,c0:c,c1:c+label.length-1,act,label}); return c+label.length+1; }
 function crewPanel(B){
-  const two=ROWS>=36, W=min(COLS-2,104), H=6+ROSTER.length*(two?2:1);
+  const two=ROWS>=36+(ROSTER.length-12)*2, W=min(COLS-2,110), H=6+ROSTER.length*(two?2:1)+(DND.on?0:1);
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
-  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' THE CREW: 12 rave critters, 3 on stage ',HUE0+((floor(B)+6)%12),1);
+  hpush(r0,c0,edge,bh,1); hpush(r0,c0+3,' THE CREW: '+ROSTER.length+' rave critters, 3 on stage ',HUE0+((floor(B)+6)%12),1);
   hpush(r0+1,c0,blank,bh,1); hpush(r0+1,c0+3,'click [1] [2] [3] to send a critter to that spot (left, middle, right)'.slice(0,W-6),40,0.75);
   let r=r0+2;
   ROSTER.forEach((R,ri)=>{ const on=SLOT.indexOf(ri);
     hpush(r,c0,blank,bh,1);
-    hpush(r,c0+2,(on>=0?'> ':'  ')+R.name.padEnd(9)+R.animal.padEnd(10)+(R.scene+'  ').padEnd(16)+'plays: '+instOf(R.name),on>=0?HUE0+R.tagHue:47,on>=0?1:0.85);
+    hpush(r,c0+2,(on>=0?'> ':'  ')+R.name.padEnd(9)+R.animal.padEnd(16)+(R.scene+'  ').padEnd(16)+'plays: '+instOf(R.name),on>=0?HUE0+R.tagHue:47,on>=0?1:0.85);
     let bc=c0+W-15;
     for (let k=0;k<3;k++){ const lab='['+(k+1)+']', id='slot'+ri+'-'+k, hot=hoverBtn&&hoverBtn.label===id, here=SLOT[k]===ri;
       hpush(r,bc,lab,here?HUE0+R.tagHue:hot?42:40,here||hot?1:0.7); BTN.push({r,c0:bc,c1:bc+2,act:()=>setSlot(k,ri),label:id}); bc+=4; }
     r++;
     if (two){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('     '+R.moves.map(m=>m[0].toLowerCase()).join(' / ')+'  -  '+R.blurb).slice(0,W-5),40,0.55); r++; }
   });
+  if (!DND.on){ hpush(r,c0,blank,bh,1); hpush(r,c0+2,('  ???      ???             x3  a portal to the dungeon opens on a 20: click the d20 when it rolls past (each miss gives +1)').slice(0,W-5),40,0.6); r++; }
   hpush(r,c0,blank,bh,1); r++;
   hpush(r,c0,blank,bh,1);
   const sh='[ SHUFFLE THE CREW ]', hotS=hoverBtn&&hoverBtn.label===sh; hpush(r,c0+3,sh,hotS?42:41,1); BTN.push({r,c0:c0+3,c1:c0+3+sh.length-1,act:shuffleCrew,label:sh});
@@ -2072,7 +2075,7 @@ const HELPCOLS=[
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
   ['SCENES & CREW'],['click a scene','music, crew, colours, lights'],['V / shift+V','next / previous scene'],['G / shift+G','change the place around the stage'],['B','back to the base scene'],['C','crew panel'],['X','shuffle the crew'],
   ['1 2 3','new move for that critter'],['shift+1 2 3','swap that critter'],[''],
-  ['PARTY MODES'],['shift+N','FULL NIGHT: 22:00 until sunrise'],['shift+B','DANCE BATTLE vs the right critter'],['same move x3','IN SYNC! high-fives + bonus'],['shift+D','show / hide the DJ deck']],
+  ['PARTY MODES'],['shift+N','FULL NIGHT: 22:00 until sunrise'],['shift+B','DANCE BATTLE vs the right critter'],['same move x3','IN SYNC! high-fives + bonus'],['shift+D','show / hide the DJ deck'],['the flying d20','roll a 20: DUNGEON MONSTERS']],
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],['J','critter instruments on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['Y','a random event right now'],['R','replay the intro'],['U','share a link to this exact rave'],['Z','screensaver (also after 2 idle min)'],['Q  W  D','DJ: filter sweep, echo, stutter'],['backspace','DJ: REWIND (wheel up!)'],[''],
@@ -2211,7 +2214,8 @@ const TROPHIES=[
   ['rewind','WHEEL UP',50,'rewind the tune (backspace)'], ['djall','SELECTA',120,'use all four DJ moves'],
   ['battle1','CHALLENGER',20,'start a dance battle (shift+B)'], ['battlewin','BATTLE CHAMP',100,'win a dance battle'], ['battle3','UNDEFEATED',200,'win 3 battles in a row'], ['flawless','FLAWLESS',150,'win a battle with every move perfect (6+)'],
   ['sync1','IN SYNC',50,'get all three critters on the same dance'], ['sync5','BOY BAND',200,'get in sync 5 times'], ['syncdrop','CHOREOGRAPHED',150,'get in sync during the drop'],
-  ['night1','ALL-NIGHTER',300,'survive a full night until sunrise (shift+N)'], ['night5','FIVE STAR NIGHT',600,'get five stars for a night'], ['nightclean','NOBODY WENT HOME',250,'a full night without emptying the room']];
+  ['night1','ALL-NIGHTER',300,'survive a full night until sunrise (shift+N)'], ['night5','FIVE STAR NIGHT',600,'get five stars for a night'], ['nightclean','NOBODY WENT HOME',250,'a full night without emptying the room'],
+  ['dnd','PORTAL TO THE DUNGEON',300,'roll a 20 on the flying d20'], ['nat20','NATURAL 20',200,'roll a natural 20'], ['nat1','CRITICAL FAIL',-1,'roll a natural 1'], ['party3','ADVENTURING PARTY',150,'put all three dungeon monsters on stage']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2944,6 +2948,147 @@ function dawnSky(dx,dy,dz,az,el,su){ const d=dx*SUNDIR[0]+dy*SUNDIR[1]+dz*SUNDIR
   const top=0.06+0.6*su; if (el>top) return false; const g=1-el/top;
   if (h<g*0.85*min(1,su*1.5)){ put(g>0.75?'=':g>0.45?'-':'.',NH(g>0.7?1:g>0.4?11:9),0.3+0.5*g*su); return true; }
   return false; }
+
+/* ======================================================================
+   THE DUNGEON (unlockable): a d20 sometimes rolls across the sky. Click it
+   to roll; every miss adds +1 to your next roll, and a 20 opens a portal
+   that brings three dungeon monsters to the party, each with a style of
+   their own, plus a DUNGEON CRAWL scene:
+     BRAMBLE the owlbear      BARDCORE    lute covers of club bangers
+     GLOOP the gelatinous cube LIQUID DNB a wobbling cube of liquid drum & bass
+     CHESTER the mimic        MASKED DJ   nobody knows who is in the box
+   (owlbear, gelatinous cube and mimic are from the open D&D rules, the SRD)
+   ====================================================================== */
+const DND={on:false,mod:0,base:ROSTER.length,names:['BRAMBLE','GLOOP','CHESTER']};
+try { DND.on=localStorage.getItem('critterRaveDnD')==='1'; DND.mod=+(localStorage.getItem('critterRaveDnDMod')||0); } catch(e){}
+/* voices */
+function hoot(){ const t=AC.currentTime; [0,0.3].forEach((dl,i)=>{ const o=osc('sine',i?520:440,t+dl,0.32,vca(t+dl,0.2,0.03,0.26)); o.frequency.exponentialRampToValueAtTime(i?420:370,t+dl+0.26); }); }
+function bloop(){ const t=AC.currentTime, o=osc('sine',760,t,0.34,vca(t,0.26,0.005,0.3)); o.frequency.exponentialRampToValueAtTime(110,t+0.3);
+  const o2=osc('sine',380,t+0.12,0.2,vca(t+0.12,0.12,0.005,0.18)); o2.frequency.exponentialRampToValueAtTime(90,t+0.3); }
+function chomp(){ const t=AC.currentTime; [0,0.17].forEach(dl=>{ noise(t+dl,0.07,filt('bandpass',900,1.5,vca(t+dl,0.32,0.002,0.06)));
+  const o=osc('square',150,t+dl,0.07,filt('lowpass',900,0,vca(t+dl,0.12,0.002,0.06))); o.frequency.exponentialRampToValueAtTime(55,t+dl+0.06); }); }
+function diceFx(){ const t=AC.currentTime; for (let i=0;i<7;i++){ const dt=i*0.07+i*i*0.006; noise(t+dt,0.025,filt('bandpass',2400+rnd()*1800,3,vca(t+dt,0.25-i*0.025,0.001,0.02))); } }
+/* moves */
+function mvLute(c,s,b){ const d=c.d, st=sin(TAU*b*2), sw=sin(PI*b/2); s[S_RY]=-0.08; s[S_LX]=0.08*sw; s[S_HP]=0.12+0.12*abs(sin(PI*b)); s[S_HR]=0.15*sw; s[S_YAW]=0.2+0.12*sw;
+  setv(s,S_FL,-0.32,d.ank+0.14*max(0,sin(PI*b)),0.12); setv(s,S_FR,0.32,d.ank+0.14*max(0,-sin(PI*b)),0.02);
+  setv(s,S_HL,-0.75,d.hipY+0.8,0.45); setv(s,S_HRt,0.12,d.hipY+0.25+0.08*st,0.45); }
+function mvBearHug(c,s,b){ const d=c.d, p=0.5-0.5*cos(PI*b), sw=sin(PI*b/2); s[S_RY]=-0.1-0.08*p; s[S_LX]=0.15*sw; s[S_HP]=-0.15+0.25*p; s[S_LZ]=0.12*p;
+  const y=d.hipY+d.torso*0.85, wx=0.22+0.95*(1-p), wz=0.15+0.5*p; setv(s,S_HL,-wx,y,wz); setv(s,S_HRt,wx,y,wz);
+  setv(s,S_FL,-0.35,d.ank+(sw<0?0.15*abs(sw):0),0.08); setv(s,S_FR,0.35,d.ank+(sw>0?0.15*sw:0),0.08); }
+function mvOwlTurn(c,s,b){ const d=c.d, f=sin(PI*b*2), h=sin(PI*b/2); s[S_HY]=1.5*Math.sign(h)*pow(abs(h),0.35); s[S_RY]=-0.06*abs(f); s[S_HP]=0.1*f;
+  const y=d.hipY+d.torso*0.65+0.35*f; setv(s,S_HL,-(d.shW+0.55),y,0); setv(s,S_HRt,d.shW+0.55,y,0); stand(s,d,0.32); }
+function mvJiggle(c,s,b){ const d=c.d, q=abs(sin(PI*b*2)); s[S_RY]=-0.18*q; s[S_LX]=0.14*sin(TAU*b); s[S_LZ]=0.05*cos(TAU*b);
+  const y=d.hipY+d.torso*0.7; setv(s,S_HL,-(d.shW+0.3),y+0.35*sin(TAU*b),0.2); setv(s,S_HRt,d.shW+0.3,y-0.35*sin(TAU*b),0.2); }
+function mvEngulf(c,s,b){ const d=c.d, p=fract(b/2), lean=p<0.6?sm(p/0.6):1-sm((p-0.6)/0.4), gulp=p>0.6&&p<0.8?sin(PI*(p-0.6)/0.2):0;
+  s[S_LZ]=0.4*lean; s[S_RY]=-0.22*gulp; const y=d.hipY+d.torso*0.6;
+  setv(s,S_HL,-(d.shW*0.6),y+0.2*lean,0.3+0.6*lean); setv(s,S_HRt,d.shW*0.6,y+0.2*lean,0.3+0.6*lean); }
+function mvWobble(c,s,b){ const d=c.d, w=sin(PI*b); s[S_LX]=0.32*w; s[S_RY]=-0.08*abs(cos(PI*b)); const y=d.hipY+d.torso+0.5;
+  setv(s,S_HL,-(d.shW*0.7)+0.3*w,y+0.2*cos(TAU*b),0.1); setv(s,S_HRt,d.shW*0.7+0.3*w,y-0.2*cos(TAU*b),0.1); }
+function mvChomp(c,s,b){ const d=c.d, ph=fract(b*2); s[S_X]=ph<0.5?sm(ph*2)*0.9:0.9-sm((ph-0.5)*2)*0.9; s[S_RY]=0.06*sin(PI*fract(b));
+  setv(s,S_FL,-0.3,d.ank+0.12*max(0,sin(PI*b)),0.05); setv(s,S_FR,0.3,d.ank+0.12*max(0,-sin(PI*b)),0.05);
+  setv(s,S_HRt,0,d.hipY+0.45,0.15); }
+function mvTongue(c,s,b){ const d=c.d; s[S_X]=1.05; s[S_LX]=0.08*sin(PI*b); s[S_RY]=0.05*abs(sin(PI*b));
+  setv(s,S_HRt,0.7*sin(PI*b),d.hipY+d.torso+0.25+0.25*abs(cos(PI*b)),0.75); stand(s,d,0.3); }
+function mvPlayChest(c,s,b){ const d=c.d, p=fract(b/4);
+  if (p<0.75){ s[S_X]=-0.3; s[S_RY]=-0.08; setv(s,S_HRt,0,d.hipY+0.3,0); stand(s,d,0.28); }
+  else { const k=sin(PI*(p-0.75)/0.25); s[S_X]=1.2*k; s[S_RY]=0.4*k; setv(s,S_HRt,0.3,d.hipY+d.torso+0.6*k,0.6); setv(s,S_FL,-0.45,d.ank+0.3*k,0.1); setv(s,S_FR,0.45,d.ank+0.3*k,0.1); } }
+/* GLOOP: a rounded jelly cube that shears with the body's lean, with a skull, a sword and coins floating inside */
+function evCube(c,G){ const P=c.P, x=LX, y=LY, z=LZ, K=KICK;
+  const bot=0.02, top=P.chest[1]+0.1, h=(top-bot)/2, cy=bot+h, t=clamp((y-bot)/(top-bot),0,1);
+  const sx=P.pelvis[0]+(P.chest[0]-P.pelvis[0])*t*1.6, sz=P.pelvis[2]+(P.chest[2]-P.pelvis[2])*t*1.6;
+  const W=G.cube[0]*(1+0.07*K), D=G.cube[2]*(1+0.05*K), qx=x-sx, qy=y-cy, qz=z-sz;
+  const d=box(qx,qy,qz,W-0.18,max(0.1,h-0.18),D-0.18)-0.18;
+  if (d<Bd){ let m=G.jelly;
+    if (qz>D-0.3){ const u=qx, v=y-bot, sk=u*u/0.05+(v-1.0)*(v-1.0)/0.06;
+      if (sk<1){ m=76; if ((abs(u)-0.09)*(abs(u)-0.09)+(v-1.03)*(v-1.03)<0.004 || (abs(u)<0.03&&abs(v-0.9)<0.04)) m=10; }
+      else if (abs(u+0.5-(v-0.3)*0.45)<0.05 && v>0.25 && v<1.35) m=30;
+      else if (abs(u+0.62-(v-0.5)*0.45)<0.14 && abs(v-0.5)<0.04) m=83;
+      else if (v<0.32 && hash(floor(u*7+20)*7+floor(v*9))>0.62) m=83;
+      else if (hash(floor(u*5+11)*13+floor(v*5)+floor(T*0.5)*3)>0.9) m=22; }
+    else if (hash(floor(qx*5+11)*13+floor(y*5)+floor(qz*5)*31)>0.9) m=22;
+    U(d,m); }
+  for (const sd of [-1,1]){ const e=[sx+sd*0.27,top-0.42,sz+D-0.06]; U(sph(x,y,z,e,0.12),47); U(sph(x,y,z,[e[0],e[1],e[2]+0.09],0.055),10); }
+  const A=G.arm; for (let s=0;s<2;s++){ const sh=s?P.shR:P.shL, el=s?P.elR:P.elL, wa=s?P.waR:P.waL, ha=s?P.haR:P.haL;
+    U(cap(x,y,z,sh,el,A[0],A[1]),G.jelly); U(cap(x,y,z,el,wa,A[1],A[2]),G.jelly); U(sph(x,y,z,ha,G.hand[0]),G.jelly); } }
+/* CHESTER: a treasure chest on little legs; the lid is the mouth, with teeth, eyes on the front and a long tongue */
+function evChest(c,G){ const P=c.P, x=LX, y=LY, z=LZ, s=c.spec; let d;
+  const L=G.leg; for (let k=0;k<2;k++){ const hip=k?P.hipR:P.hipL, kn=k?P.knR:P.knL, an=k?P.anR:P.anL;
+    U(cap(x,y,z,hip,kn,L[0],L[1]),G.legM); U(cap(x,y,z,kn,an,L[1],L[2]),G.legM); U(ell(x-an[0],y-an[1]+0.06,z-an[2]-0.08,G.foot[0],G.foot[1],G.foot[2]),G.shoe); }
+  const W=G.box[0], H=G.box[1], D=G.box[2], y0=P.pelvis[1]-0.12, topY=y0+2*H, t=clamp((y-y0)/(2*H),0,1);
+  const bx=P.pelvis[0]+(P.chest[0]-P.pelvis[0])*t, bz=P.pelvis[2]+(P.chest[2]-P.pelvis[2])*t, qx=x-bx, qy=y-(y0+H), qz=z-bz;
+  d=box(qx,qy,qz,W,H,D)-0.03; const inner=box(qx,qy-0.3,qz,W-0.08,H,D-0.08);
+  d=max(d,-inner);
+  if (d<Bd){ const ax=abs(qx); U(d,abs(qx)<W-0.07&&abs(qz)<D-0.07&&qy>-H+0.1?10:(ax>W-0.12||ax<0.06||qy<-H+0.08)?83:70); }
+  /* the lid hinges at the back top edge */
+  const op=clamp(s[S_X]+0.22+0.15*KICK,0,1.35), a=op*1.05, ca=cos(a), sa=sin(a), tx=P.chest[0], tz=P.chest[2];
+  const lx=x-tx, ly=y-topY, lz=z-(tz-D), yc=ly*ca-lz*sa, zc=ly*sa+lz*ca;
+  const rr=sqrt(yc*yc+(zc-D)*(zc-D));
+  const dLid=max(max(rr-D,-yc),abs(lx)-W), dIn=max(dLid,-(rr-(D-0.07)));
+  if (dIn<Bd){ const ax=abs(lx); U(dIn,rr<D-0.05?10:(ax>W-0.12||ax<0.06)?83:70); }
+  U(box(lx,yc-0.08,zc-2*D-0.02,0.08,0.09,0.04),83);
+  for (let i=0;i<6;i++){ const tx2=-W+0.13+i*(2*W-0.26)/5;
+    U(cap(x,y,z,[bx+tx2,topY-0.04,bz+D-0.06],[bx+tx2,topY+0.14,bz+D-0.06],0.055,0.008),76);
+    U(cap(lx,yc,zc,[tx2,0.03,2*D-0.07],[tx2,-0.14,2*D-0.07],0.055,0.008),76); }
+  for (const sd of [-1,1]){ const ey=0.28, ez=D+sqrt(max(0,D*D-ey*ey));
+    U(sph(lx,yc,zc,[sd*0.24,ey,ez],0.1),47); U(sph(lx,yc,zc,[sd*0.24,ey+0.01,ez+0.08],0.045),10); }
+  if (op>0.25) U(cap(x,y,z,[bx,topY-0.12,bz],P.haR,0.1,0.065),13); }
+/* the monsters */
+const MONSTERS=[
+ {name:'BRAMBLE',animal:'owlbear',scene:'BARDCORE',tagHue:1,popHue:1,sfx:hoot,pch:['v','*'],tagDy:1.55,R:2.7,
+  blurb:'half owl, half bear, all bard: plays lute covers of club bangers',
+  moves:[['LUTE SOLO',mvLute,{prop:2}],['BEAR HUG',mvBearHug],['OWL SWIVEL',mvOwlTurn]],
+  lines:['HOO HOO HOOOO','hark! a banger!','roll for initiative','THOU SHALT DANCE','i contain multitudes (owl, bear)','huzzah!!'],
+  d:dd({hipY:1.2,torso:1.0,neck:0.62,shW:0.6,hipW:0.3,L1:0.48,L2:0.48,A1:0.5,A2:0.48}),
+  sp:{head:[0.5,0.46,0.46],fur:70,face:[72,0.28,0.08],hb:1.5,beak:{a:[0,-0.02,0.36],b:[0,-0.12,0.56],c:[0,-0.3,0.55],r0:0.12,r1:0.06,m:83,tip:77},
+   eye:[0.2,0.1,0.38,0.1],eyeM:24,ears:{a:[0.24,0.34,0],b:[0.42,0.78,-0.06],r0:0.1,r1:0.02,m:70},hat:'bard',hatM:HUE0+0,
+   body:[0.6,0.66],top:70,belly:72,hip:[0.55,0.36,0.42],bot:70,leg:[0.22,0.2,0.18],foot:[0.24,0.12,0.34],shoe:77,arm:[0.2,0.18,0.16],sleeve:70,fore:70,hand:[0.17,77],
+   tail:{R:[0.12,0.07],len:0.15,up:0.2,m:72}}},
+ {name:'GLOOP',animal:'gelatinous cube',scene:'LIQUID DNB',tagHue:4,popHue:5,sfx:bloop,pch:['o','.'],tagDy:0.9,R:2.7,
+  blurb:'a wobbling cube of liquid drum & bass. there is a skeleton in it. it is fine',
+  moves:[['JIGGLE',mvJiggle],['ENGULF',mvEngulf],['WOBBLE',mvWobble]],
+  lines:['bloop','*absorbs a sword*','i am 98% vibes','liquid drum & bass is just me','squish squish','who left a skeleton in me?'],
+  d:dd({hipY:1.0,torso:0.75,neck:0.35,shW:0.9,hipW:0.3,L1:0.4,L2:0.4,A1:0.42,A2:0.4,ank:0.2}),
+  sp:{form:'cube',cube:[0.95,0,0.85],jelly:42,arm:[0.16,0.14,0.12],hand:[0.16,42],hip:[0.5,0.3,0.4]}},
+ {name:'CHESTER',animal:'mimic',scene:'MASKED DJ',tagHue:2,popHue:2,sfx:chomp,pch:['$','*'],tagDy:0.9,R:2.5,
+  blurb:'looks exactly like a treasure chest. nobody knows who is in the box. do not open',
+  moves:[['CHOMP',mvChomp],['TONGUE WAVE',mvTongue],['PLAY CHEST',mvPlayChest]],
+  lines:['*CHOMP*','i am definitely a normal chest','open me. i dare you','loot? i AM the loot','mask on, box on','gold is just shiny snacks'],
+  d:dd({hipY:0.75,torso:0.55,neck:0.45,shW:0.55,hipW:0.32,L1:0.34,L2:0.34,A1:0.6,A2:0.6,ank:0.14}),
+  sp:{form:'chest',box:[0.78,0.3,0.5],leg:[0.11,0.1,0.09],legM:70,foot:[0.14,0.08,0.22],shoe:77,hip:[0.4,0.25,0.3]}}];
+const DUNGEON={name:'DUNGEON CRAWL',short:'DUNGEON',bpm:110,crew:[DND.base,DND.base+1,DND.base+2],pal:[1,2,9,4],hue:1,bg:'#0a0602',lasers:0,fog:1,strobe:0,lp:6500,fb:0.5,sfx:hoot,
+  say:['ROLL FOR INITIATIVE','NAT 20 ON THE DANCEFLOOR','THE DM SAYS DANCE','TORCHES UP','BEWARE OF CHESTS','+2 TO GROOVE','LONG REST? NEVER','THE TAVERN NEVER CLOSES']};
+SCENESET['DUNGEON CRAWL']='CRYPT'; SCENEASK['DUNGEON CRAWL']='ROLL FOR INITIATIVE!!';
+Object.assign(BANDPARTS,{
+  BRAMBLE:['lute',(t,st,bar,C)=>{ if (st%2) return; const ns=[C.ch[0],C.ch[1],C.ch[2],C.ch[1]]; pluck(t,C.K+12+ns[(st/2)%4]+((bar&1)&&st>=8?12:0),C.s16*1.5,0.05); return true; }],
+  GLOOP:['liquid keys',(t,st,bar,C)=>{ if (st!==2 && st!==10) return; C.ch.forEach(n=>pluck(t,C.K+12+n,C.s16*3,0.022)); return true; }],
+  CHESTER:['treasure bells',(t,st,bar,C)=>{ if (st%4!==2) return; lead(t,C.K+36+C.ch[(st>>2)%3],C.s16*0.6,0.03,0.125,true); return true; }]});
+function dndAdd(){ if (ROSTER.length>DND.base) return; MONSTERS.forEach(m=>ROSTER.push(m)); SCENES.push(DUNGEON); }
+if (DND.on) dndAdd();
+/* the d20 */
+FLYTYPES.push({id:'d20',hue:2,path:'bounce',cap:'roll me',art:['   /\\   ','  /20\\  ',' /____\\ '],hit(){ rollD20(); }});
+const D20=()=>FLYTYPES.find(t=>t.id==='d20');
+function rollD20(){ const r=1+floor(rnd()*20), tot=r+DND.mod; sfx(diceFx);
+  const big=(txt,m)=>POPS.push({txt,x:0,y:4.4,z:0.5,age:0,life:2.6,m});
+  if (!DND.on){
+    if (r===20 || tot>=20){ big(r===20?'NATURAL 20!!':'d20: '+r+' + '+DND.mod+' = '+tot+'  SUCCESS!',NH(floor(T*8))); setTimeout(dndUnlock,900); return; }
+    DND.mod++; try { localStorage.setItem('critterRaveDnDMod',String(DND.mod)); } catch(e){}
+    big('d20: '+r+(DND.mod>1?' + '+(DND.mod-1):'')+' = '+(r+DND.mod-1)+'   (need 20)',47);
+    if (r===1){ trophy('nat1'); sfx(sadTrom); toast('NATURAL 1. CRITICAL FAIL. you trip over your own glowstick (+1 to your next roll anyway)',0); }
+    else toast('ROLLED '+(r+DND.mod-1)+'. the dungeon stays shut... but you feel luckier: +'+DND.mod+' to your next roll',2);
+    return; }
+  if (r===20){ big('NATURAL 20!!',NH(floor(T*8))); vibes(200,'NATURAL 20',true); trophy('nat20'); confetti(80,true); sfx(airhorn); }
+  else if (r===1){ big('NATURAL 1...',NH(0)); vibes(-1,'CRITICAL FAIL',true); trophy('nat1'); sfx(sadTrom); }
+  else { big('d20: '+r,47); vibes(r*3,'ROLLED A '+r,true); } }
+function dndUnlock(){ if (DND.on) return; DND.on=true; try { localStorage.setItem('critterRaveDnD','1'); } catch(e){}
+  dndAdd(); vibes(500,'NATURAL 20: THE DUNGEON OPENS',true); trophy('dnd'); if (!DND.mod) trophy('nat20');
+  toast('A PORTAL TO THE DUNGEON OPENS!  BRAMBLE the owlbear, GLOOP the gelatinous cube and CHESTER the mimic join the crew',2);
+  sfx(airhorn); confetti(200,true); fogBurst=max(fogBurst,1); wipeT=T;
+  for (let k=0;k<3;k++) setTimeout(()=>setSlot(k,DND.base+k),400+k*500); }
+/* all three on stage */
+function dndTick(){ if (!DND.on || SAVER.on) return; if (DND.names.every(n=>SLOT.some(ri=>ROSTER[ri].name===n))) trophy('party3'); }
+/* the hat: a bard's feathered cap */
+function bardHat(hx,hy,hz,G){ U(ell(hx,hy-0.4,hz+0.02,0.44,0.15,0.52),G.hatM); U(ell(hx,hy-0.3,hz+0.02,0.5,0.06,0.58),G.hatM);
+  U(cap(hx,hy,hz,[0.22,0.48,-0.12],[0.55,1.0,-0.5],0.055,0.012),HUE0+2); }
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
