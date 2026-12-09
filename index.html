@@ -1191,7 +1191,7 @@ function confetti(n,fromTop){ for (let i=0;i<n;i++){ const side=rnd()<0.5?-1:1;
 function tossGlowstick(tx,tz){ const sx=clamp(tx*0.5+(rnd()-0.5)*3,-8,8), sy=0.4, sz=4.6, TT=1.0, g=7;
   STICKS.push({x:sx,y:sy,z:sz,vx:(tx-sx)/TT,vy:-sy/TT+0.5*g*TT,vz:(tz-sz)/TT,a:rnd()*TAU,va:(rnd()<0.5?-1:1)*(8+rnd()*6),landed:false,age:0,hue:floor(rnd()*12)});
   if (STICKS.length>24) STICKS.shift(); sfx(whoosh); }
-function onBeat(bi){
+function onBeat(bi){ hypeBeat(bi);
   if (bi%8===4){ const p=pick(CROWD); POPS.push({txt:(SCENE&&rnd()<0.6?pick(SCENE.say):rnd()<0.6?pick(ERA.say):pick(SLOGANS))+'!',x:p.x,y:p.h+0.7,z:p.z,age:0,life:2.4,m:HUE0+floor(rnd()*12)}); }
   for (let i=0;i<3;i++) if ((bi+i*11)%32===0 && T-CRIT[i].lastTouch>25) nextMove(i,true);
   if (fogOn && bi%8===0) fogJet(false);
@@ -1418,7 +1418,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt);
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -1916,10 +1916,14 @@ function drawOverlays(){
     else text3(p.txt,p.x,p.y,p.z,p.m,fade); }
   /* the crowd */
   const jump=(SEC===2&&B-SONG.drop<1.5)?0.7*sin(PI*clamp((B-SONG.drop)/1.3,0,1)):0;
-  for (const p of CROWD){ const bob=(SEC===2?0.32:0.15)*abs(sin(PI*(B+p.ph*0.25)));
-    let ty=p.type; if (SEC===2||(SEC===1&&buildK>0.6)) ty=0; else if (p.type===3 && (floor(B+p.ph*4)&1)) ty=0;
-    sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8);
-    if (p.phone && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
+  const HE=hypeE(), PK=HYPE.peak>T, thr=0.3+0.7*clamp(HE/35,0,1);
+  for (const p of CROWD){ const vis=clamp((thr-p.ph)*12,0,1); if (vis<=0) continue;
+    const bob=(PK?0.5:SEC===2?0.32:HE<20?0.04:HE>70?0.22:0.15)*abs(sin(PI*(B+p.ph*0.25)));
+    let ty=p.type; if (PK||SEC===2||(SEC===1&&buildK>0.6)||(HE>70&&p.ph<0.5&&(floor(B)&1))) ty=0; else if (HE<20) ty=3; else if (p.type===3 && (floor(B+p.ph*4)&1)) ty=0;
+    sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8*vis);
+    if ((p.phone||(HE<20&&p.ph<0.5)) && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
+  if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
+  drawReqBubble();
   /* name tags and pops */
   for (const c of CRIT){ const h=headWorld(c,c.tagDy||1.1);
     text3(c.name+' ['+movesOf(c)[c.mi][0]+']',h[0],h[1],h[2],HUE0+c.tagHue,0.95,0); }
@@ -2000,7 +2004,7 @@ const HELPCOLS=[
  [['MUSIC'],['up / down','tempo +5 / -5'],['SPACE','build-up and drop'],['M','sound on / off'],[''],
   ['LIGHTS & SCREEN'],['L  F  S','lasers, fog, strobe'],['K / shift+K','cycle colour palettes'],['+  -  0','zoom in, out, reset'],['left / right','orbit the camera'],['T','camera tour: loop / once / off'],['shift+T','camera tour, one time'],['H','hide / show all controls'],
   ['P','send a flyby right now'],['R','replay the intro'],[''],
-  ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],[''],
+  ['VIBES'],['A','trophy cabinet and score'],['shift+A','turn scoring on / off'],['everything','scores silly points, fast = combo'],['crowd meter','keep it full for PEAK TIME (x2)'],['crowd shouts','do what they ask for a bonus'],[''],
   ['SECRET SONGS'],['N','next unlocked song'],['2 hidden per tempo','click a locked [?] song'],['','in the tempo bar for a hint'],[''],
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
@@ -2060,7 +2064,7 @@ function hudText(){
   if (T-songAnnT<5){ const s='*** '+songAnn+' ***'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,(floor(T*8)&1)?41:HUE0+(floor(T*10)%12),1); }
   else if (SEC===2 && B-SONG.drop<8 && BIGSLOGAN){ const s='>>>  '+BIGSLOGAN+'  <<<'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(floor(B*4)%12),1); }
   else if (T-eraAnnT<4 && eraShown){ const s='~~~  NOW PLAYING: '+ERA.genre+'  ~  '+ERA.lo+'+ BPM  ~  dance: '+ERA.move[0]+'  ~~~'; hpush(R2+2,max(0,floor((COLS-s.length)/2)),s,HUE0+(ERA.hue+(floor(B*2)&1)*6)%12+0,1); }
-  drawBlimp(B); drawFlys(); tourHud(); vibeHud();
+  drawBlimp(B); drawFlys(); tourHud(); vibeHud(); hypeHud();
   if (showHelp) helpPanel(B); else if (showCrew) crewPanel(B); else if (showEvent) eventPanel(B); else if (showTrophy) trophyPanel(B);
   if (!started && floor(T*1.6)%2===0){ const s='>>> click anywhere or press any key to start the music <<<'; hpush(R2+1,max(0,floor((COLS-s.length)/2)),s,42,1); }
 }
@@ -2071,7 +2075,7 @@ function hudText(){
    Trophies and your best score are kept between visits where storage works.
    ====================================================================== */
 const VIBE={on:true,score:0,best:0,combo:1,lastT:-99,fx:[],rank:0,got:{},moves:{},crews:{},places:{},scenes:{},flys:{},pals:{},
-  taps:[],sticks:0,shuffles:0,ducks:0,litterT:-99,bpmHist:[],inputT:0,idled:false,crewKey:'',envName:'',sceneName:'',init:false};
+  cnt:{drop:0,move:0,stick:0,shuffle:0,fly:{}},taps:[],sticks:0,shuffles:0,ducks:0,litterT:-99,bpmHist:[],inputT:0,idled:false,crewKey:'',envName:'',sceneName:'',init:false};
 const RANKS=[[0,'WALLFLOWER'],[300,'HEAD NODDER'],[1000,'TWO-STEPPER'],[2500,'GLOWSTICK WIZARD'],[5000,'PEAK TIME LEGEND'],
   [9000,'CERTIFIED NAN-RAVER'],[15000,'GOD OF THE DANCEFLOOR'],[25000,'ONE WITH THE SUBWOOFER'],[40000,'ASCENDED BEYOND BPM']];
 const COMBOS=[
@@ -2101,7 +2105,11 @@ const TROPHIES=[
   ['tour','DIRECTOR\'S CUT',300,'watch the whole camera tour (T)'], ['combo8','COMBO BREAKER BREAKER',400,'reach a x8 combo'],
   ['mute','SILENT DISCO',20,'mute the music'], ['help','READ THE MANUAL',5,'open the help'],
   ['party','SAVE THE DATE',25,'open the party flyer (E)'], ['zen','ZEN MODE',60,'hide the controls for 30 seconds'],
-  ['idle','ARE YOU STILL THERE?',-1,'do absolutely nothing for a minute']];
+  ['idle','ARE YOU STILL THERE?',-1,'do absolutely nothing for a minute'],
+  ['peak','PEAK TIME',200,'fill the crowd meter all the way'], ['peak3','ABSOLUTE PANDEMONIUM',600,'hit peak time 3 times'],
+  ['dead','CLEARED THE ROOM',-20,'bore the crowd to death'], ['req1','CROWD PLEASER',50,'do what the crowd shouts for'],
+  ['req10','PEOPLE PLEASER',400,'do 10 crowd requests'], ['reqfast','LIGHTNING DJ',150,'do a crowd request in under 3 seconds'],
+  ['reqfail3','THE CROWD HATES YOU',-30,'ignore 3 requests in a row']];
 const FLYPTS={smiley:['SMILEY DEFENDER',25],ufo:['ABDUCTION INSURANCE',50],duck:['DUCK BONK',40],horn:['BWAAARP',35],tape:['REWIND SELECTA',45],
   warn:['IGNORED THE WARNING',25],ball:['DISCO BALLER',30],error:['FIXED IT (NOT REALLY)',404],nan:['NAN APPROVED',69],water:['HYDRATED',30],beach:['BEACH BALL BONK',30]};
 const MOVEWORDS=['SICK MOVES','NICE','LOOK AT THEM GO','WIGGLE BONUS','SHAKE IT','LEGS EVERYWHERE','UNHINGED','CERTIFIED BOP','FOOTWORK','ABSOLUTE SCENES'];
@@ -2111,7 +2119,8 @@ const gotCount=()=>TROPHIES.filter(t=>VIBE.got[t[0]]).length;
 function vibes(pts,why,noCombo){ if (!VIBE.on) return;
   let mult=1;
   if (pts>0 && !noCombo){ VIBE.combo=T-VIBE.lastT<2.5?min(8,VIBE.combo+1):1; VIBE.lastT=T; mult=VIBE.combo; }
-  const p=pts*mult; VIBE.score=max(0,VIBE.score+p);
+  if (HYPE.peak>T && pts>0) mult*=2;
+  const p=pts*mult; VIBE.score=max(0,VIBE.score+p); if (p>0) hype(min(10,1.5+p/12));
   VIBE.fx.push({txt:(p>=0?'+':'')+p+'  '+why+(mult>1?'  x'+mult:''),t0:T,m:p<0?NH(0):NH(floor(rnd()*12)),big:abs(p)>=200||p<0});
   if (VIBE.fx.length>6) VIBE.fx.shift();
   if (VIBE.score>VIBE.best) VIBE.best=VIBE.score;
@@ -2122,15 +2131,15 @@ function vibes(pts,why,noCombo){ if (!VIBE.on) return;
 function trophy(id){ if (!VIBE.on || VIBE.got[id]) return; const t=TROPHIES.find(x=>x[0]===id); if (!t) return; VIBE.got[id]=1;
   vibes(t[2],'TROPHY: '+t[1],true); if (audioOn) sfx(t[2]<0?sadTrom:beep); hudBurst(ROWS-3,COLS-12,t[2]<0?0:3); }
 /* hooks the rest of the page calls */
-function vibeMove(i){ const c=CRIT[i], nm=movesOf(c)[c.mi][0], drop=SEC===2?2:1;
+function vibeMove(i){ VIBE.cnt.move++; const c=CRIT[i], nm=movesOf(c)[c.mi][0], drop=SEC===2?2:1;
   if (!VIBE.moves[nm]){ VIBE.moves[nm]=1; vibes(30*drop,'NEW MOVE: '+nm+(drop>1?' (ON THE DROP)':'')); } else vibes(5*drop,pick(MOVEWORDS));
   trophy('move1'); const n=Object.keys(VIBE.moves).length; if (n>=10) trophy('moves10'); if (n>=25) trophy('moves25');
   VIBE.taps.push([i,T]); VIBE.taps=VIBE.taps.filter(([,t])=>T-t<4); if (VIBE.taps.filter(([j])=>j===i).length>=10){ VIBE.taps=[]; vibes(1,'DIZZY CRITTER',true); trophy('dizzy'); } }
-function vibeShuffle(){ VIBE.shuffles++; vibes(5,'SHUFFLED'); if (VIBE.shuffles>=10) trophy('shuffle10'); }
-function vibeFly(id){ const f=FLYPTS[id]||['FLYBY',20]; vibes(f[1],f[0]); VIBE.flys[id]=1; trophy('fly1');
+function vibeShuffle(){ VIBE.cnt.shuffle++; VIBE.shuffles++; vibes(5,'SHUFFLED'); if (VIBE.shuffles>=10) trophy('shuffle10'); }
+function vibeFly(id){ VIBE.cnt.fly[id]=(VIBE.cnt.fly[id]||0)+1; const f=FLYPTS[id]||['FLYBY',20]; vibes(f[1],f[0]); VIBE.flys[id]=1; trophy('fly1');
   if (id==='duck' && ++VIBE.ducks>=3) trophy('duck3'); if (Object.keys(FLYPTS).every(k=>VIBE.flys[k])) trophy('flyall'); }
-function vibeDrop(){ vibes(25,'DROP IT'); trophy('drop1'); if (CLK.bpm>=230) trophy('dropfast'); }
-function vibeStick(){ VIBE.sticks++; vibes(1,'GLOWSTICK'); if (VIBE.sticks>=50) trophy('sticks50');
+function vibeDrop(){ VIBE.cnt.drop++; vibes(25,'DROP IT'); trophy('drop1'); if (CLK.bpm>=230) trophy('dropfast'); }
+function vibeStick(){ VIBE.cnt.stick++; VIBE.sticks++; vibes(1,'GLOWSTICK'); if (VIBE.sticks>=50) trophy('sticks50');
   if (STICKS.length>30 && T-VIBE.litterT>12){ VIBE.litterT=T; vibes(-5,'LITTERING'); trophy('litter'); } }
 function vibeSong(){ vibes(500,'SECRET SONG!',true); trophy('song1'); if (songsFound()-ERAS.length>=5) trophy('song5'); }
 /* everything else is noticed by watching the state once a frame */
@@ -2184,6 +2193,98 @@ function trophyPanel(B){
   hpush(r0+H-1,c0,edge,bh,1);
   const cl=' [A] or click here to close '; BTN.push({r:r0+H-1,c0:c0+W-3-cl.length,c1:c0+W-4,act:toggleTrophy,label:cl}); hpush(r0+H-1,c0+W-3-cl.length,cl,HUE0+((floor(B)+6)%12),1);
 }
+
+/* ======================================================================
+   CROWD ENERGY + CROWD REQUESTS. Everything you do hypes the crowd and it
+   slowly cools off. Fill it for PEAK TIME (double points), let it die and
+   they wander off. Now and then someone in the crowd shouts a request.
+   Only runs while VIBES scoring is on; tour, hidden HUD and the intro are
+   "just watching" and park the crowd at a comfortable middle.
+   ====================================================================== */
+const HYPE={e:50,peak:-1,peakT0:-99,peaks:0,dead:false,req:null,nextReq:20,done:0,failRow:0,last:''};
+function hype(n){ if (!VIBE.on || HYPE.peak>T) return; HYPE.e=clamp(HYPE.e+n,0,100); }
+const hypeE=()=>VIBE.on?HYPE.e:55;
+const hypePassive=()=>!VIBE.on||!started||TOUR.mode>0||hudHidden;
+const SCENEASK={'GOTH CRYPT':'PLAY SOMETHING SAD','DISCO INFERNO':'PLAY SOMETHING MY MUM WOULD LIKE','GABBER HELL':'HARDER. HARDER. HARDER.',
+  'DUB YARD':'MORE BASS. NO. MORE.','BERLIN BUNKER':'MAKE IT MORE BERLIN','MUD FESTIVAL':'I MISS THE MUD','JUNGLE MASSIVE':'WHEEL IT UP, JUNGLE!',
+  'BREAKCORE BASEMENT':'BREAK IT. BREAK ALL OF IT','SPEEDCORE DOOM':'FASTER THAN THAT. MUCH FASTER'};
+const BORED=['*yawn*','zzz','is it over?','my taxi is here','...','meh','i could be asleep','is this the queue?','*checks phone*'];
+const CHEER=['YESSS!','LEGEND!','LETS GOOO','WE LOVE YOU','ONE MORE!','AAAAAA','TUNE!!'];
+/* every request: [shout, how to do it, done check, seconds, flyby to send] */
+function reqList(){
+  const b=CLK.bpm, c=VIBE.cnt, names=SLOT.map(ri=>ROSTER[ri].name), on=n=>SLOT.some(ri=>ROSTER[ri].name===n), L=[];
+  if (b<=225) L.push(['FASTER!! FASTER!!','up arrow',()=>CLK.bpm>=b+20]);
+  if (b>=105) L.push(['SLOWER PLEASE, MY KNEES','down arrow',()=>CLK.bpm<=b-20]);
+  L.push(fogOn?['LESS FOG, I CAN\'T FIND MY FRIENDS','F',()=>!fogOn]:['MORE FOG! MORE FOG!','F',()=>fogOn]);
+  L.push(lasersOn?['LASERS OFF, I\'M SEEING SOUNDS','L',()=>!lasersOn]:['LASERS!! PEW PEW PEW','L',()=>lasersOn]);
+  L.push(strobeOn?['STROBE OFF, MY EYES ARE SOUP','S',()=>!strobeOn]:['STROBE! I WANT TO SEE IN FRAMES','S',()=>strobeOn]);
+  const d0=c.drop; L.push(['DROP IT!!!','SPACE',()=>c.drop>d0]);
+  const m0=c.move; L.push(['DANCE, YOU COWARDS','click the critters',()=>c.move>=m0+6]);
+  const s0=c.stick; L.push(['GLOWSTICKS!! THROW THEM AT US','click the floor',()=>c.stick>=s0+3]);
+  const sh0=c.shuffle; L.push(['SURPRISE ME','X',()=>c.shuffle>sh0]);
+  const p0=PALSEL; L.push(['IT\'S TOO BEIGE IN HERE','K',()=>PALSEL!==p0]);
+  const want=pick(ROSTER.map(r=>r.name).filter(n=>!on(n)));
+  L.push(['WE WANT '+want+'!','shift+click a critter',()=>on(want),25]);
+  const boo=pick(names);
+  L.push([pick([boo+' STOLE MY DRINK, GET THEM OFF',boo+' STOOD ON MY TAIL. BOOOO',boo+' OWES ME A FIVER']),'shift+click '+boo,()=>!on(boo)]);
+  const pl=pick(SETTINGS.slice(1).filter(s=>s.name!==ENV.name));
+  L.push(['TAKE US TO THE '+pl.name+'!','G, keep pressing',()=>ENV.name===pl.name,30]);
+  const sc=pick(SCENES.filter(s=>s!==SCENE));
+  L.push([SCENEASK[sc.name]||('PLAY SOME '+sc.name),'V, or click '+sc.name+' up top',()=>SCENE===sc,30]);
+  const [fid,ftx]=pick([['duck','WE WANT THE DUCK'],['water','WATER!! I NEED WATER'],['nan','WHERE\'S NAN??'],['ufo','TAKE ME TO YOUR LEADER']]), f0=c.fly[fid]||0;
+  L.push([ftx,'click it when it flies past',()=>(c.fly[fid]||0)>f0,25,fid]);
+  L.push(muted?['TURN IT BACK ON!!','M',()=>!muted]:['MUTE IT A SEC, I\'M ON THE PHONE TO MY MUM','M',()=>muted]);
+  if (!hudHidden) L.push(['HIDE THE BUTTONS, I\'M TRYING TO FILM','H',()=>hudHidden]);
+  return L.filter(q=>q[0]!==HYPE.last); }
+function newReq(){ const q=pick(reqList()); HYPE.last=q[0];
+  const p=pick(CROWD.filter(c=>c.ph<0.6&&abs(c.x)<2.5))||pick(CROWD);
+  HYPE.req={txt:q[0],hint:q[1],ok:q[2],dur:q[3]||20,t0:T,p};
+  if (q[4]){ const ty=FLYTYPES.find(t=>t.id===q[4]); if (ty) spawnFly(ty); }
+  if (audioOn) sfx(beep); }
+function crowdPop(p,txt,m){ POPS.push({txt,x:p.x+(rnd()-0.5)*1.5,y:p.h+0.7,z:p.z,age:0,life:2.2,m}); }
+function reqDone(r){ const fast=T-r.t0<3; HYPE.req=null; HYPE.nextReq=18+rnd()*20; HYPE.done++; HYPE.failRow=0;
+  vibes(100,'CROWD PLEASED'+(fast?' (INSTANTLY)':'')); hype(25);
+  for (let i=0;i<3;i++) crowdPop(pick(CROWD),pick(CHEER),NH(floor(rnd()*12))); confetti(40,true);
+  trophy('req1'); if (HYPE.done>=10) trophy('req10'); if (fast) trophy('reqfast'); }
+function reqFail(r){ HYPE.req=null; HYPE.nextReq=15+rnd()*15; HYPE.failRow++;
+  vibes(-25,'IGNORED THE CROWD'); hype(-15); for (let i=0;i<3;i++) crowdPop(pick(CROWD),pick(['BOOOO','BOO!','LAME','*throws shoe*']),NH(0));
+  if (audioOn) sfx(sadTrom); if (HYPE.failRow>=3) trophy('reqfail3'); }
+function startPeak(){ HYPE.peak=T+16; HYPE.peakT0=T; HYPE.peaks++;
+  toast('PEAK TIME!!  THE CROWD HAS COMPLETELY LOST IT  (POINTS x2)',4); if (audioOn) sfx(airhorn); confetti(200,true); confetti(80,false);
+  vibes(250,'PEAK TIME',true); trophy('peak'); if (HYPE.peaks>=3) trophy('peak3'); }
+function hypeTick(dt){
+  if (!VIBE.on){ HYPE.req=null; HYPE.peak=-1; return; }
+  const pas=hypePassive();
+  if (HYPE.peak>T) HYPE.e=100;
+  else if (pas) HYPE.e+=(55-HYPE.e)*min(1,dt*0.3);
+  else HYPE.e=max(0,HYPE.e-dt*0.8*clamp(150/CLK.bpm,0.6,1.6)*(SEC===2?0.3:1));
+  if (HYPE.peak>0 && HYPE.peak<=T){ HYPE.peak=-1; HYPE.e=65; toast('PEAK TIME IS OVER. EVERYONE NEEDS A LITTLE SIT DOWN',5); }
+  if (!pas && HYPE.peak<0 && HYPE.e>=99) startPeak();
+  if (!pas && HYPE.e<=0 && !HYPE.dead){ HYPE.dead=true; trophy('dead'); toast('YOU CLEARED THE ROOM. EVEN THE BOUNCER LEFT',0); }
+  if (HYPE.e>30) HYPE.dead=false;
+  const r=HYPE.req;
+  if (r){ if (r.ok()) reqDone(r); else if (pas||panelOpen()) r.t0+=dt; else if (T-r.t0>r.dur) reqFail(r); }
+  else if (!pas && !panelOpen()){ HYPE.nextReq-=dt; if (HYPE.nextReq<=0) newReq(); } }
+function hypeBeat(bi){ if (!VIBE.on) return; const E=HYPE.e;
+  if (bi===SONG.drop) hype(15);
+  if (E<20 && bi%8===0) crowdPop(pick(CROWD),pick(BORED),40);
+  if (E>85 && bi%8===6) crowdPop(pick(CROWD),pick(CHEER),NH(floor(rnd()*12)));
+  if (HYPE.peak>T && bi%2===0) confetti(14,true); }
+/* the shouted request floats over whoever asked for it */
+function drawReqBubble(){ const r=HYPE.req; if (!r || !VIBE.on) return; const p=r.p, wob=0.06*sin(T*5);
+  text3('"'+r.txt+'"',p.x,p.h+1.25+wob,p.z,NH(floor(T*6)),1,0); text3('/',p.x+0.1,p.h+0.85,p.z,47,0.9,0); }
+/* crowd meter and the current request, bottom left */
+function hypeHud(){ if (!VIBE.on || hudHidden || panelOpen()) return; const E=HYPE.e, pk=HYPE.peak>T, r=ROWS-2, n=Math.round(E/5);
+  hpush(r,1,'CROWD [',41,1);
+  for (let i=0;i<20;i++){ const m=pk?NH(i+floor(T*12)):E<20?NH(0):E<50?NH(2):E<85?NH(4):NH(floor(T*8)+i);
+    hpush(r,8+i,i<n?'#':'.',i<n?m:40,i<n?1:0.4); }
+  const lab=pk?'!!! PEAK TIME x2 !!! '+Math.ceil(HYPE.peak-T)+'s':E<15?'DEAD':E<35?'BORED':E<60?'VIBING':E<85?'HYPED':'FERAL';
+  hpush(r,28,'] '+lab,pk?NH(floor(T*10)):41,1);
+  const q=HYPE.req; if (!q || TOUR.mode) return;
+  const left=max(0,q.dur-(T-q.t0)), w=max(20,COLS-54); let c=1;
+  const seg=[['THE CROWD WANTS: ',41,1],['"'+q.txt+'"',NH(floor(T*6)),1],['  ('+q.hint+')  ',40,0.75],
+    ['|'.repeat(Math.ceil(left/q.dur*10)).padEnd(10,'.')+' '+Math.ceil(left)+'s',left<5&&(floor(T*4)&1)?NH(0):47,1]];
+  for (const [s,m,l] of seg){ if (c>=w) break; const t=s.slice(0,w-c); hpush(r-1,c,t,m,l); c+=t.length; } }
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];

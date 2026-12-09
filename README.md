@@ -15,6 +15,7 @@ An interactive ASCII rave in a single HTML file. A crew of twelve animals dances
 - **Colour palettes:** **K** cycles through 14.
 - **Camera tour:** **T** sends the camera on a sweep through the scene, starting with an establishing shot of the place and zooming in on its landmark, each critter, the LED wall, the speakers, the lasers and the crowd. It can loop or run once.
 - **VIBES:** a deeply unserious score. Dance moves, new crews, secret crew combos, flybys (the nan is worth 69, the error box 404), new places and scenes, tempo stunts and drops all score points, and quick actions chain into a combo up to x8. Ranks run from WALLFLOWER to ASCENDED BEYOND BPM, littering glowsticks costs you, and **A** (or the `vibes` button in the top bar) opens a cabinet of 46 trophies. **Shift+A** turns scoring off and on.
+- **The crowd:** a crowd meter at the bottom left fills with everything you do and cools off over time. Fill it for **PEAK TIME** (16 seconds of double points, confetti and a crowd surfer); let it drain and the crowd yawns, checks their phones and drifts away. Every so often someone shouts a request ("MORE FOG!", "WE WANT THE DUCK", "TAKE US TO THE BEACH!", "PLAY SOMETHING SAD") with a hint and a timer: do it for a bonus, ignore it and get booed. The crowd only runs while scoring is on, and sits at a calm middle during the tour or with the controls hidden.
 - **The party:** a panel for the Baseck / Xanopticon night at Collapse.
 
 ## Keys
