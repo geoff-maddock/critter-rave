@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stamps the version shown in the help panel into index.html on every commit
+# that changes the page: v1.<build> where build = this commit's number on the
+# branch (commit count + 1), plus today's date.
+# Turn it on once per clone:  git config core.hooksPath .githooks
+f=index.html
+git diff --cached --quiet -- "$f" && exit 0            # the page isn't in this commit
+if ! git diff --quiet -- "$f"; then                     # don't sweep up unstaged edits
+  echo "pre-commit: $f has unstaged changes, so the version was not stamped" >&2
+  exit 0
+fi
+n=$(( $(git rev-list --count HEAD 2>/dev/null || echo 0) + 1 ))
+d=$(date +%Y-%m-%d)
+perl -pi -e "s/const APP_VERSION='v1\.\d+', APP_DATE='[0-9-]+';/const APP_VERSION='v1.$n', APP_DATE='$d';/" "$f"
+git add "$f"

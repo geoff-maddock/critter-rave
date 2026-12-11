@@ -1627,7 +1627,7 @@ function ferris(cx,cy,cz,R,B){ const n=16, rot=T*0.12; let px,py;
   for (let i=0;i<=n;i++){ const a=rot+i/n*TAU, x=cx+cos(a)*R, y=cy+sin(a)*R;
     if (i) line3(px,py,cz,x,y,cz,30,0.42); if (i<n&&i%2===0){ line3(cx,cy,cz,x,y,cz,30,0.18); text3('o',x,y-0.7,cz,NH(i+floor(B)),0.55+0.4*KICK); } px=x; py=y; }
   line3(cx,cy,cz,cx-R*0.65,-1.2,cz,30,0.4); line3(cx,cy,cz,cx+R*0.65,-1.2,cz,30,0.4); text3('@',cx,cy,cz,NH(floor(B)),0.8); }
-function flame(x,y,z,big){ const f=floor(T*9+x*3+z), ch=['^','*','w','^','"'][f%5], l=0.55+0.4*KICK; text3(ch,x,y,z,NH(f%2?1:2),l);
+function flame(x,y,z,big){ const f=floor(T*9+x*3+z+999), ch=['^','*','w','^','"'][((f%5)+5)%5], l=0.55+0.4*KICK; text3(ch,x,y,z,NH(f%2?1:2),l);
   if (big){ text3(f%2?'(^)':'{*}',x,y-0.3,z,NH(1),l); text3('^',x+0.15*sin(T*7),y+0.35,z,NH(0),l*0.8); } }
 
 /* ---- ambient particles ---- */
@@ -1849,7 +1849,8 @@ const SETTINGS=[
 const SCENESET={'DUB YARD':'SOUND SYSTEM YARD','GOTH CRYPT':'CRYPT','DISCO INFERNO':'DISCO','BERLIN BUNKER':'BUNKER','MUD FESTIVAL':'FESTIVAL FIELD',
   'JUNGLE MASSIVE':'JUNGLE','GABBER HELL':'HELL FACTORY','BREAKCORE BASEMENT':'BASEMENT','SPEEDCORE DOOM':'DEEP SPACE'};
 let SETSEL=0, ENV=null;
-function envFor(){ if (SETSEL) return SETTINGS[SETSEL]; const nm=SCENE&&SCENESET[SCENE.name]; return SETTINGS.find(s=>s.name===nm)||SETTINGS[1]; }
+var XPLACES; // extra places that belong to one scene only (the dungeon)
+function envFor(){ if (SETSEL) return SETTINGS[SETSEL]; const nm=SCENE&&SCENESET[SCENE.name]; return SETTINGS.find(s=>s.name===nm)||(XPLACES||[]).find(s=>s.name===nm)||SETTINGS[1]; }
 function syncEnv(){ const e=envFor(); if (e===ENV) return; const first=!ENV; ENV=e; ENVP.length=0; buildCrowd(e.crowd||2); if (!first) wipeT=T; }
 function cycleSetting(d){ startAudio(); SETSEL=(SETSEL+(d||1)+SETTINGS.length)%SETTINGS.length; syncEnv(); wipeT=T; sfx(whoosh);
   toast((SETSEL?'':'AUTO: ')+'WELCOME TO THE '+envFor().name,envFor().hue); }
@@ -2080,7 +2081,7 @@ const CTLGROUPS=()=>[
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 /* the version you are looking at: bump with every release (build = commit count) */
-const APP_VERSION='v1.26', APP_DATE='2026-12-09';
+const APP_VERSION='v1.27', APP_DATE='2026-12-10';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2275,9 +2276,9 @@ function vibeTick(){
     if (!VIBE.crews[key]){ VIBE.crews[key]=1; vibes(40,'NEW CREW: '+names.join(' + ')); const n=Object.keys(VIBE.crews).length; if (n>=5) trophy('crews5'); if (n>=20) trophy('crews20'); }
     for (const [cn,mem] of COMBOS) if (mem.every(m=>names.includes(m))) trophy('combo:'+cn); }
   if (ENV.name!==VIBE.envName){ VIBE.envName=ENV.name;
-    if (!VIBE.places[ENV.name]){ VIBE.places[ENV.name]=1; vibes(150,'PASSPORT STAMP: '+ENV.name); const n=Object.keys(VIBE.places).length; if (n>=3) trophy('place3'); if (n>=SETTINGS.length-1) trophy('placeall'); } }
+    if (!VIBE.places[ENV.name]){ VIBE.places[ENV.name]=1; vibes(150,'PASSPORT STAMP: '+ENV.name); const n=SETTINGS.filter(S=>VIBE.places[S.name]).length; if (n>=3) trophy('place3'); if (n>=SETTINGS.length-1) trophy('placeall'); } }
   const sn=SCENE?SCENE.name:''; if (sn!==VIBE.sceneName){ VIBE.sceneName=sn;
-    if (sn && !VIBE.scenes[sn]){ VIBE.scenes[sn]=1; vibes(100,'NEW SCENE: '+sn); trophy('scene1'); if (Object.keys(VIBE.scenes).length>=SCENES.length) trophy('sceneall'); } }
+    if (sn && !VIBE.scenes[sn]){ VIBE.scenes[sn]=1; vibes(100,'NEW SCENE: '+sn); trophy('scene1'); if (SCENES.slice(0,9).every(S=>VIBE.scenes[S.name])) trophy('sceneall'); } }
   const h=VIBE.bpmHist; if (!h.length||h[h.length-1][1]!==CLK.bpm){ h.push([T,CLK.bpm]); while (h.length&&T-h[0][0]>3) h.shift();
     const bs=h.map(x=>x[1]); if (max(...bs)-min(...bs)>=100) trophy('whiplash'); if (CLK.bpm>=250) trophy('bpm250'); if (CLK.bpm<=80) trophy('bpm80'); }
   if (lasersOn&&fogOn&&strobeOn) trophy('overload');
@@ -2290,7 +2291,7 @@ function vibeTick(){
 const nk=o=>Object.keys(o).length;
 const PROG={moves10:()=>[nk(VIBE.moves),10], moves25:()=>[nk(VIBE.moves),25], shuffle10:()=>[VIBE.shuffles,10], crews5:()=>[nk(VIBE.crews),5],
   crews20:()=>[nk(VIBE.crews),20], duck3:()=>[VIBE.ducks,3], flyall:()=>[Object.keys(FLYPTS).filter(k=>VIBE.flys[k]).length,nk(FLYPTS)],
-  place3:()=>[nk(VIBE.places),3], placeall:()=>[nk(VIBE.places),SETTINGS.length-1], sceneall:()=>[nk(VIBE.scenes),SCENES.length],
+  place3:()=>[SETTINGS.filter(S=>VIBE.places[S.name]).length,3], placeall:()=>[SETTINGS.filter(S=>VIBE.places[S.name]).length,SETTINGS.length-1], sceneall:()=>[SCENES.slice(0,9).filter(S=>VIBE.scenes[S.name]).length,9],
   sticks50:()=>[VIBE.sticks,50], rainbow:()=>[PALETTES.filter((_,i)=>VIBE.pals[i]).length,PALETTES.length], song5:()=>[max(0,songsFound()-ERAS.length),5],
   req10:()=>[HYPE.done,10], peak3:()=>[HYPE.peaks,3], streak5:()=>[BEAT.best,5], streak10:()=>[BEAT.best,10], band:()=>[ROSTER.slice(0,12).filter(R=>BAND.heard[R.name]).length,12], events5:()=>[Object.keys(EVNAMES).filter(k=>EVT.seen[k]).length,nk(EVNAMES)], sloppy10:()=>[BEAT.sloppy,10], sync5:()=>[SYNC.total,5]};
 function checkCollections(){ if (!VIBE.on) return; for (const id in PROG){ if (VIBE.got[id] || id==='sloppy10') continue; const [a,b]=PROG[id](); if (a>=b) trophy(id); } }
@@ -3074,7 +3075,7 @@ const MONSTERS=[
   sp:{form:'chest',box:[0.78,0.3,0.5],leg:[0.11,0.1,0.09],legM:70,foot:[0.14,0.08,0.22],shoe:77,hip:[0.4,0.25,0.3]}}];
 const DUNGEON={name:'DUNGEON CRAWL',short:'DUNGEON',bpm:110,crew:[DND.base,DND.base+1,DND.base+2],pal:[1,2,9,4],hue:1,bg:'#0a0602',lasers:0,fog:1,strobe:0,lp:6500,fb:0.5,sfx:hoot,
   say:['ROLL FOR INITIATIVE','NAT 20 ON THE DANCEFLOOR','THE DM SAYS DANCE','TORCHES UP','BEWARE OF CHESTS','+2 TO GROOVE','LONG REST? NEVER','THE TAVERN NEVER CLOSES']};
-SCENESET['DUNGEON CRAWL']='CRYPT'; SCENEASK['DUNGEON CRAWL']='ROLL FOR INITIATIVE!!';
+SCENESET['DUNGEON CRAWL']='DUNGEON'; SCENEASK['DUNGEON CRAWL']='ROLL FOR INITIATIVE!!';
 Object.assign(BANDPARTS,{
   BRAMBLE:['lute',(t,st,bar,C)=>{ if (st%2) return; const ns=[C.ch[0],C.ch[1],C.ch[2],C.ch[1]]; pluck(t,C.K+12+ns[(st/2)%4]+((bar&1)&&st>=8?12:0),C.s16*1.5,0.05); return true; }],
   GLOOP:['liquid keys',(t,st,bar,C)=>{ if (st!==2 && st!==10) return; C.ch.forEach(n=>pluck(t,C.K+12+n,C.s16*3,0.022)); return true; }],
@@ -3338,6 +3339,58 @@ function dndAdmin(a){ startAudio();
 addEventListener('keydown',e=>{ if (!(e.ctrlKey&&e.altKey&&e.shiftKey)) return; const k=e.code;
   if (k==='KeyU') dndAdmin('all'); else if (k==='KeyN') dndAdmin('next'); else if (k==='KeyL') dndAdmin('lock'); else return;
   e.preventDefault(); e.stopImmediatePropagation(); },true);
+
+/* ---------------- THE DUNGEON: a place of its own for the DUNGEON CRAWL scene (not in the G cycle) ----------------
+   flagstones with straw and the odd bone, stone walls hung with banners, torches up both sides,
+   a tavern bar on the left wall, jail cells with glowing eyes on the right, a candle chandelier,
+   a dragon skull over the LED wall and a pile of treasure by the crowd */
+XPLACES=[{name:'DUNGEON', hue:1, room:{w:14,h:10.5,f:15}, crowd:2,
+  ground(hx,hz,t){ const row=floor(hz/1.6), u=hx/1.9+(row&1)*0.5+H2(row,7)*0.3, fu=fract(u), fv=fract(hz/1.6);
+    if (fu<0.05||fv<0.06){ put('.',92,0.25); return; }
+    if (abs(hx)>11.3 && vnoise(hx*1.3,hz*1.3)>0.55){ put(H2(floor(hx*4),floor(hz*4))>0.5?',':'"',94,0.3); return; }
+    if (H2(floor(u)*3+row,11)>0.93 && abs(fu-0.5)<0.25 && abs(fv-0.5)<0.2){ put(fv<0.5?'%':'=',76,0.4); return; }
+    put(vnoise(hx*1.6,hz*1.6)>0.68?':':' ',92,0.2); },
+  wall(hx,hy){ const ax=abs(hx);
+    if (ax>8.6&&ax<10.6&&hy>1.6&&hy<8.6){ const u=ax-9.6;
+      if (hy>2.4 || hy>2.4-(1-abs(u))*0.8){ const m=hx<0?NH(0):NH(9);
+        if (abs(u)+abs(hy-6.2)*0.8<0.55){ put(abs(u)+abs(hy-6.2)*0.8<0.3?'*':'#',83,0.7); return; }
+        if (abs(u)>0.86){ put('|',83,0.45); return; }
+        put(fract(u*2.5+0.1*sin(T*1.5+hy))<0.18?':':'.',m,0.35); return; } }
+    if (hy>6.9&&hy<7.2){ put('=',92,0.45); return; }
+    if (vnoise(hx*0.9,hy*0.9)>0.74){ put(',',100,0.3); return; }
+    bricks(hx+14,hy+1.2,1.7,0.85,92,0.27); },
+  side(hz,hy,sd){
+    if (sd<0){ if (hz>2.5&&hz<11.5&&hy>0.6&&hy<4.6){ const sv=fract((hy-0.6)/1.33), bi=floor(hz/0.55)+floor((hy-0.6)/1.33)*29, bu=fract(hz/0.55);
+        if (sv<0.12){ put('=',97,0.45); return; }
+        if (sv<0.78 && bu>0.3 && bu<0.7 && H2(bi,3)>0.3){ put(sv>0.6?'n':'U',NH(floor(H2(bi,5)*12)),0.5); return; }
+        put(' ',97,0.05); return; }
+      if (hz>2.2&&hz<11.8&&hy>0.3&&hy<4.9){ put('#',97,0.4); return; } }
+    else { const cz=fract((hz+6.3)/4.2)*4.2, cell=floor((hz+6.3)/4.2);
+      if (cz>0.6&&cz<3.6&&hy<4.4){
+        if (hy>4.15||cz<0.78||cz>3.42){ put('#',30,0.45); return; }
+        if (fract(cz/0.42)<0.22){ put('|',30,0.5); return; }
+        if (sin(T*0.7+cell*2.1)>0.75 && abs(hy-2.6)<0.12 && (abs(cz-1.95)<0.1||abs(cz-2.35)<0.1)){ put('o',NH(cell%2?0:4),0.9); return; }
+        put(' ',92,0); return; } }
+    if (vnoise(hz*0.9+40,hy*0.9)>0.76){ put(',',100,0.28); return; }
+    bricks(hz+6.3,hy+1.2,1.7,0.85,92,0.25); },
+  ceil(hx,hz){ const bz=fract((hz+6.3)/3); if (bz<0.12){ put(bz<0.02||bz>0.1?'-':'=',97,0.35); return; }
+    if (fract(hx/3.5)<0.04){ put('|',97,0.2); return; } put(vnoise(hx,hz)>0.7?'.':' ',92,0.15); },
+  props(B){
+    for (const sd of [-1,1]) for (const z of [-3.5,1.5,6.5,11.5]){ const x=sd*13.6; text3('|',x,4.9,z,97,0.5); flame(x,5.3,z); }
+    line3(0,10.5,3,0,9.1,3,30,0.35); for (let i=0;i<8;i++){ const a=i/8*TAU+T*0.15; text3('i',cos(a)*2.3,8.7,3+sin(a)*2.3,102,0.5); flame(cos(a)*2.3,9.05,3+sin(a)*2.3); }
+    sprite3(['   __        __   ','  /  \\______/  \\  ',' |  (o)    (o)  | ','  \\     ^^     /  ','   \\__/VVVV\\__/   ','      \\____/      '],0,8.9,-6.1,76,0.6);
+    if (KICK>0.6){ text3('*',-0.9,9.1,-6,NH(0),0.9); text3('*',0.9,9.1,-6,NH(0),0.9); }
+    sprite3(['     .$.     ','   .$$$$$.   ','  $$$$$$$$$  ',' $$$$$$$$$$$ ','$$$$$$$$$$$$$'],-11.3,-0.5,10.2,83,0.5+0.3*KICK);
+    sprite3([' _______ ','|__($)__|','|_______|'],-8.4,-0.6,11.4,97,0.55);
+    sprite3(['  u     u  ',' ========= ','  |     |  '],11.2,-0.6,10,97,0.5);
+    text3('THE TAVERN',-13.4,5.9,7,NH(2),0.75); text3('CELLS',13.4,5.9,4.2,92,0.5);
+    for (const sd of [-1,1]) sprite3(['\\ | /','--*--','/ | \\'],sd*13.2,10.1,-6,92,0.35); },
+  amb(dt){
+    if (rnd()<dt*6){ const sd=rnd()<0.5?-1:1, z=pick([-3.5,1.5,6.5,11.5]); envP({x:sd*13.4,y:5.5,z,vx:-sd*0.1,vy:rrnd(0.4,0.8),life:rrnd(1.5,3),ch:pick(['.','*',"'"]),m:NH(1),l:0.6,wob:0.2,ph:rnd()*9}); }
+    if (rnd()<dt*1.5) envP({x:rrnd(-13,-9.5),y:rrnd(-0.4,0.9),z:rrnd(9.6,10.8),life:0.5,ch:'*',m:83,l:0.95,wob:0,ph:0});
+    if (rnd()<dt*0.3){ const sd=rnd()<0.5?-1:1; envP({x:-sd*14,y:rrnd(6,9),z:rrnd(-4,8),vx:sd*rrnd(3,5),vy:rrnd(-0.3,0.3),life:7,txt:'^v^',m:45,l:0.7,wob:0.4,ph:rnd()*9}); } },
+  shot:{cap:()=>'THE DRAGON SKULL', tgt:u=>[0,8.9,-6.1], y:[0.2,-0.12], p:[-0.08,-0.02], d:[9.5,7]}}];
+if (SCENE===DUNGEON) syncEnv();
 
 /* ---------------- frame ---------------- */
 const CBOX=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
