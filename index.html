@@ -1491,7 +1491,7 @@ function cellRay(c,r){ const u=(2*(c+0.5)/COLS-1)*TANF*ASP, v=(1-2*(r+0.5)/ROWS)
 
 /* ---------------- update ---------------- */
 function update(dt){
-  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick(); nightTick(dt); syncTick(); dndTick();
+  syncEnv(); if (ENV.amb && !RM) ENV.amb.call(ENV,dt); updateEnvP(dt); vibeTick(); hypeTick(dt); eventTick(dt); saverTick(); djTick(); battleTick(); nightTick(dt); syncTick(); dndTick(); chalTick(dt);
   const prevB=CLK.B; CLK.B=beatAt(nowT()); if (CLK.B<prevB-0.5) lastBeatI=floor(CLK.B);
   const B=CLK.B; SEC=section(B); buildK=SEC===1?clamp((B-(SONG.drop-4))/4,0,1):0;
   { const ne=eraOf(CLK.bpm); if (ne!==ERA){ const old=ERA; ERA=ne; eraT=T;
@@ -2002,7 +2002,7 @@ function drawOverlays(){
     sprite3((ENV.spr||CROWD_SPR)[ty],p.x,p.h+bob+jump+(ENV.noGround?0.25*sin(T*0.8+p.ph*9):0),p.z,45,0.8*vis);
     if ((p.phone||(HE<20&&p.ph<0.5)) && ty!==0) text3('[]',p.x+0.3,p.h+bob+jump+0.45,p.z,47,0.7+0.3*(floor(T*2+p.ph*7)&1)); }
   if (PK){ const sx=-3.2+((T-HYPE.peakT0)*1.1)%6.4; text3('\\_o_/',sx,1.45+0.12*sin(T*7),4.5,47,1,0); text3('CROWD SURF!',sx,1.95,4.5,NH(floor(T*8)),0.9,0); }
-  drawReqBubble();
+  drawReqBubble(); drawChalBubble();
   /* name tags and pops */
   CRIT.forEach((c,ci)=>{ if (!BAND.on || !instOf(c.name)) return; const h=headWorld(c,(c.tagDy||1.1)+0.3), lit=bandLit(ci);
     if (CMUTE[c.name]){ text3('x '+instOf(c.name)+' (muted)',h[0],h[1],h[2],40,0.5,0); return; }
@@ -2083,7 +2083,7 @@ const CTLGROUPS=()=>[
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 /* the version you are looking at: bump with every release (build = commit count) */
-const APP_VERSION='v1.28', APP_DATE='2026-12-10';
+const APP_VERSION='v1.29', APP_DATE='2026-12-10';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2364,6 +2364,7 @@ function reqList(){
   const s0=c.stick; L.push(['GLOWSTICKS!! THROW THEM AT US','click the floor',()=>c.stick>=s0+3]);
   const pf0=c.perfect; L.push(['DANCE ON THE BEAT!!','click a critter right on the beat',()=>c.perfect>=pf0+3,25]);
   const sh0=c.shuffle; L.push(['SURPRISE ME','X',()=>c.shuffle>sh0]);
+  if (!BATTLE && !CHAL.on && CRIT[2]) L.push([pick(['DANCE BATTLE!! DANCE BATTLE!!','FIGHT! FIGHT! (BUT DANCING)','WE WANT A DANCE-OFF!!']),battleHow().replace('tap ACCEPT, or ',''),()=>!!BATTLE,30]);
   const p0=PALSEL; L.push(['IT\'S TOO BEIGE IN HERE','K',()=>PALSEL!==p0]);
   const want=pick(ROSTER.filter((r,i)=>isOpen(i)).map(r=>r.name).filter(n=>!on(n)));
   L.push(['WE WANT '+want+'!','shift+click a critter',()=>on(want),25]);
@@ -2747,7 +2748,22 @@ function beatQuality(){ const lat=audioOn?(AC.outputLatency||0)+(AC.baseLatency|
   const ms=abs(b-Math.round(b))*bms, half=abs(fract(b)-0.5)*bms, pw=min(70,bms*0.18), gw=min(140,bms*0.3);
   return ms<=pw?'perfect':ms<=gw?'good':(CLK.bpm<150&&half<=pw)?'offbeat':'sloppy'; }
 const BPTS={perfect:30,good:15,offbeat:20,sloppy:-10};
-function startBattle(){ startAudio(); if (BATTLE || SAVER.on) return; if (showMenu) toggleMenu();
+/* ---------------- THE CHALLENGE: now and then the rival (right-hand critter) calls you out ---------------- */
+const CHAL={on:false,t0:0,next:50+rnd()*30,dur:14};
+const CHALSAY=['YOU. ME. DANCEFLOOR. NOW.','BET YOU CAN\'T KEEP UP','DANCE BATTLE?? DANCE BATTLE!!','I\'VE SEEN BETTER MOVES ON A TOASTER','FACE ME, COWARD','STEP UP OR STEP OFF'];
+const battleHow=()=>narrow()?'tap ACCEPT, or MENU > dance battle':'shift+B';
+function chalTick(dt){ const busy=BATTLE||SAVER.on||TOUR.mode||!CRIT[2]||panelOpen()||(BRES&&T-BRES.t0<7);
+  if (CHAL.on){ if (BATTLE){ CHAL.on=false; return; }
+    if (busy) { CHAL.t0+=dt; return; }
+    if (T-CHAL.t0>CHAL.dur){ CHAL.on=false; CHAL.next=120+rnd()*90; const h=headWorld(CRIT[2],0.9);
+      POPS.push({txt:pick(['CHICKEN!!','BAWK BAWK','THOUGHT SO','SCAREDY CRITTER']),x:h[0],y:h[1],z:h[2],age:0,life:2.2,m:NH(0)}); hype(-5); }
+    return; }
+  if (busy){ return; } CHAL.next-=dt;
+  if (CHAL.next<=0){ CHAL.on=true; CHAL.t0=T; CHAL.say=pick(CHALSAY); if (audioOn) sfx(beep); } }
+/* the rival's speech bubble, over its head */
+function drawChalBubble(){ if (!CHAL.on || !CRIT[2]) return; const h=headWorld(CRIT[2],1.5), wob=0.08*sin(T*6), hot=fract(T*2)<0.5;
+  text3('"'+CHAL.say+'"',h[0],h[1]+0.45+wob,h[2],hot?NH(0):NH(2),1,0); text3(narrow()?'[ tap ACCEPT ]':'[ shift+B to accept ]',h[0],h[1]+wob,h[2],47,0.9,0); }
+function startBattle(){ startAudio(); if (BATTLE || SAVER.on) return; if (showMenu) toggleMenu(); CHAL.on=false; CHAL.next=150+rnd()*90;
   const S=Math.ceil(CLK.B/4)*4+8; BRES=null; BATTLE={S,pips:[],you:0,riv:2,sc:[0,0],turn:-1,tsc:[],used:{},lastTap:-9,taps:0,perf:0,lb:-1,skill:clamp(0.55+0.06*BWINS.row,0.55,0.85),lean:0};
   toast('DANCE BATTLE!  '+CRIT[0].name+' (YOU) vs '+CRIT[2].name,5);
   sfx(airhorn); hype(10); }
@@ -2793,6 +2809,10 @@ const PIPRANK={'x':0,'-':1,'~':2,'+':3,'*':4};
 function battlePip(t,bi,mark){ const B2=BATTLE; if (!B2 || bi<0 || bi>7) return; const p=B2.pips[t]||(B2.pips[t]=[]); if (p[bi]===undefined || PIPRANK[mark]>PIPRANK[p[bi]]) p[bi]=mark; }
 /* the score line, the big turn banner and the beat tracker; the how-to card in the countdown; the result after */
 function battleHud(row){ if (panelOpen()) return; const B2=BATTLE, ctr=(r,s,m,l)=>{ s=s.slice(0,COLS-2); hpush(r,max(0,floor((COLS-s.length)/2)),s,m,l===undefined?1:l); return max(0,floor((COLS-s.length)/2)); };
+  if (!B2 && CHAL.on && CRIT[2]){ const left=Math.ceil(CHAL.dur-(T-CHAL.t0));
+    ctr(row,'!! '+CRIT[2].name+' CHALLENGES YOU TO A DANCE BATTLE !!',fract(T*3)<0.5?NH(0):NH(2));
+    const lab='[ ACCEPT ]', tail='  '+battleHow()+'  '+left+'s', c=max(0,floor((COLS-lab.length-tail.length)/2));
+    addBtn(row+1,c,lab,startBattle); hpush(row+1,c+lab.length,tail,40,0.8); return; }
   if (!B2){ const R=BRES; if (!R || T-R.t0>7) return;
     ctr(row,R.win?'*** YOU WIN THE DANCE BATTLE! ***':R.a===R.b?'*** IT\'S A DRAW ***':'*** '+R.riv+' WINS THE BATTLE ***',R.win?NH(floor(T*8)):41);
     ctr(row+1,R.you+' (you) '+R.a+'  -  '+R.b+' '+R.riv,47);
