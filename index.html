@@ -57,6 +57,8 @@ const MATS={
  91:['#1a0c08','#b0603e'], 92:['#101014','#9a9aa8'], 93:['#061206','#58b844'], 94:['#1a1408','#e8d098'], 95:['#04101e','#4a9af0'],
  96:['#2a0400','#ff7a1a'], 97:['#140a04','#a8763e'], 98:['#020410','#4a5a9a'], 99:['#0c0c0e','#8a8a92'], 100:['#031006','#38a050'],
  101:['#1a0610','#ff9060'], 102:['#202028','#fff6d8'], 103:['#100a04','#8a6638'], 104:['#140806','#b0602e'],
+ /* dungeon monsters: lifted shadows so they read on a busy stage */
+ 105:['#4a0a0e','#ff6a5a'], 106:['#3a1c0c','#ffa060'], 107:['#2a1808','#e0aa68'], 108:['#1e1208','#c89058'],
 };
 const HUE0=50; // 12 neon hues: 0 red 1 orange 2 yellow 3 lime 4 green 5 spring 6 cyan 7 azure 8 blue 9 violet 10 magenta 11 rose
 function hsl(h,s,l){ h/=360; const f=n=>{ const k=(n+h*12)%12, a=s*min(l,1-l); return Math.round(255*(l-a*max(-1,min(k-3,9-k,1)))); }; return [f(0),f(8),f(4)]; }
@@ -2081,7 +2083,7 @@ const CTLGROUPS=()=>[
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 /* the version you are looking at: bump with every release (build = commit count) */
-const APP_VERSION='v1.27', APP_DATE='2026-12-10';
+const APP_VERSION='v1.28', APP_DATE='2026-12-10';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2096,7 +2098,7 @@ const HELPCOLS=[
   ['THE PARTY'],['E','flyer: Baseck + Xanopticon'],['? / Esc','open / close this help']]];
 function helpPanel(B){
   const cw=54, two=COLS>=cw*2+8, cols=two?HELPCOLS:[HELPCOLS[0].concat([['']],HELPCOLS[1])];
-  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+12+Math.ceil(openIdx().length/max(1,floor((W-6)/22)));
+  const W=min(COLS-2,two?cw*2+6:cw+6), nL=max(...cols.map(c=>c.length)), H=nL+12+Math.ceil(openIdx().length/max(1,floor((W-6)/sndCW())));
   const c0=max(0,floor((COLS-W)/2)), r0=clamp(floor((ROWS-H)/2),2,max(2,ROWS-H-1));
   PANEL={c0,r0,c1:c0+W-1,r1:r0+H-1};
   const bh=HUE0+(floor(B)%12), edge='+'+'='.repeat(W-2)+'+', blank='|'+' '.repeat(W-2)+'|';
@@ -2117,6 +2119,8 @@ function partySettings(x,r,B,w){
   hpush(r,x,'PARTY SETTINGS',HUE0+((floor(B/2)+6)%12),1); r++;
   const c=x+hswitch(r,x,'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'), dl='DJ deck on screen (shift+D)', fit=c+dl.length+4<=x+w;
   hswitch(fit?r:r+1,fit?c:x,dl,DJ.show,toggleDeck,'set:deck'); }
+/* width of one critter switch: tight on a phone so all 24 fit */
+function sndCW(){ return narrow()?max(...openIdx().map(i=>ROSTER[i].name.length))+6:22; }
 function soundSettings(x,r,w,B){
   hpush(r,x,'SOUND SETTINGS',HUE0+(floor(B/2)%12),1); hpush(r,x+16,'click to switch, saved for next time',40,0.6);
   let c=x; r++;
@@ -2124,7 +2128,7 @@ function soundSettings(x,r,w,B){
   c+=hswitch(r,c,'critter instruments (J)',BAND.on,toggleBand,'snd:band');
   c+=hswitch(r,c,'critter voices',VOICE.on,toggleVoices,'snd:voice');
   r++; hpush(r,x,'each critter (instrument + voice):',40,0.7); r++;
-  const per=max(1,floor(w/22)); openIdx().forEach((i,j)=>{ const R=ROSTER[i], cc=x+(j%per)*22, rr=r+floor(j/per);
+  const cw=sndCW(), per=max(1,floor(w/cw)); openIdx().forEach((i,j)=>{ const R=ROSTER[i], cc=x+(j%per)*cw, rr=r+floor(j/per);
     hswitch(rr,cc,(SLOT.includes(i)?'>':' ')+R.name,!CMUTE[R.name],()=>toggleCritterSound(R.name),'snd:'+R.name,R.tagHue); }); }
 function hudText(){
   HUD.length=0; BTN.length=0; const B=CLK.B;
@@ -3229,20 +3233,20 @@ MONSTERS.push(
   moves:[['SET A TRAP',mvTrap],['WORSHIP',mvWorship],['GUN FINGERS',mvGunFingers]],
   lines:['IT IS A TRAP (BEAT)','for the great dragon!!','yip yip!','mind the tripwire','808s and pit traps','SNIK SNIK'],
   d:dd({hipY:0.9,torso:0.7,neck:0.45,shW:0.38,hipW:0.2,L1:0.38,L2:0.38,A1:0.38,A2:0.36,ank:0.16}),
-  sp:{head:[0.36,0.34,0.4],fur:91,hb:1.2,snout:{a:[0,-0.08,0.25],b:[0,-0.16,0.7],r0:0.2,r1:0.09,m:91},nose:[0.06,-0.12,0.74,0.035,10],mouth:1,
+  sp:{head:[0.36,0.34,0.4],fur:106,hb:1.2,snout:{a:[0,-0.08,0.25],b:[0,-0.16,0.7],r0:0.2,r1:0.09,m:106},nose:[0.06,-0.12,0.74,0.035,10],mouth:1,
    eye:[0.18,0.08,0.3,0.06],eyeM:24,horns:{p:[[0.15,0.25,-0.1],[0.22,0.42,-0.3],[0.24,0.48,-0.52]],r:[0.07,0.05,0.015],m:77},
-   body:[0.36,0.4],top:77,belly:94,hip:[0.36,0.26,0.3],bot:70,legM:91,leg:[0.13,0.11,0.09],foot:[0.15,0.1,0.28],shoe:91,arm:[0.11,0.1,0.08],sleeve:91,fore:91,hand:[0.1,91],
-   tail:{R:[0.14,0.12,0.1,0.08,0.05,0.02],len:1.0,drop:0.35,up:0.4,sw:0.3,m:91}}},
+   body:[0.36,0.4],top:77,belly:94,hip:[0.36,0.26,0.3],bot:70,legM:106,leg:[0.13,0.11,0.09],foot:[0.15,0.1,0.28],shoe:106,arm:[0.11,0.1,0.08],sleeve:106,fore:106,hand:[0.1,106],
+   tail:{R:[0.14,0.12,0.1,0.08,0.05,0.02],len:1.0,drop:0.35,up:0.4,sw:0.3,m:106}}},
  {name:'EMBER',animal:'red dragon',scene:'POWER METAL',tagHue:0,popHue:0,sfx:roar,pch:['^','*','!'],tagDy:1.5,R:2.8,
   blurb:'a red dragon wyrmling with a hoard of vinyl and a power metal habit',
   moves:[['WING FLAP',mvFlap],['FIRE BREATH',mvBreath],['AIR GUITAR',mvAirGuitar,{prop:2}]],
   lines:['FWOOOSH','DRAGONFORCE!!!','my hoard is all vinyl','HORNS UP, WINGS OUT','*sits on gold*','hotter. HOTTER.'],
   d:dd({hipY:1.15,torso:0.9,neck:0.7,shW:0.5,hipW:0.26,L1:0.46,L2:0.46,A1:0.44,A2:0.42}),
-  sp:{head:[0.4,0.36,0.44],fur:6,hb:1.4,snout:{a:[0,-0.08,0.3],b:[0,-0.14,0.85],r0:0.24,r1:0.13,m:6},nose:[0.08,-0.06,0.9,0.04,10],mouth:1,
+  sp:{head:[0.4,0.36,0.44],fur:105,hb:1.4,snout:{a:[0,-0.08,0.3],b:[0,-0.14,0.85],r0:0.24,r1:0.13,m:105},nose:[0.08,-0.06,0.9,0.04,10],mouth:1,
    eye:[0.2,0.1,0.32,0.065],eyeM:24,horns:{p:[[0.18,0.28,-0.05],[0.3,0.5,-0.4],[0.32,0.55,-0.8]],r:[0.09,0.06,0.015],m:77},
-   ears:{a:[0.34,0.05,-0.1],b:[0.55,0.15,-0.35],r0:0.07,r1:0.015,m:13},neck:[0.16,6],
-   body:[0.48,0.52],top:6,belly:83,hip:[0.44,0.32,0.36],bot:6,leg:[0.18,0.16,0.13],foot:[0.2,0.12,0.32],shoe:6,arm:[0.15,0.13,0.11],sleeve:6,fore:6,hand:[0.12,6],
-   tail:{R:[0.2,0.16,0.12,0.09,0.06,0.025],len:1.5,drop:0.4,up:0.7,sw:0.35,m:6,tip:13},
+   ears:{a:[0.34,0.05,-0.1],b:[0.55,0.15,-0.35],r0:0.07,r1:0.015,m:13},neck:[0.16,105],
+   body:[0.48,0.52],top:105,belly:83,hip:[0.44,0.32,0.36],bot:105,leg:[0.18,0.16,0.13],foot:[0.2,0.12,0.32],shoe:105,arm:[0.15,0.13,0.11],sleeve:105,fore:105,hand:[0.12,105],
+   tail:{R:[0.2,0.16,0.12,0.09,0.06,0.025],len:1.5,drop:0.4,up:0.7,sw:0.35,m:105,tip:13},
    x:(c,G,x,y,z)=>{ wings(c,G,x,y,z,curMove(c)[1]===mvFlap?c.spec[S_X]:0); fire(c,x,y,z); }}},
  {name:'MORT',animal:'lich',scene:'DUNGEON SYNTH',tagHue:9,popHue:4,sfx:organ,pch:['+','~'],tagDy:1.5,R:2.5,
   blurb:'an undead wizard who has been making dungeon synth tapes for nine hundred years',
@@ -3292,9 +3296,9 @@ MONSTERS.push(
   moves:[['GROW',mvGrow],['SWAY IN THE WIND',mvSway],['ROOT STOMP',mvStomp]],
   lines:['hrrrrm. nice beat.','*creaks to the rhythm*','touch grass? i AM grass','i have roots in this scene','leaf it to me','photosynthesizing'],
   d:dd({hipY:1.4,torso:1.1,neck:0.55,shW:0.58,hipW:0.28,L1:0.58,L2:0.56,A1:0.62,A2:0.6}),
-  sp:{head:[0.42,0.52,0.4],fur:97,face:[103,0.1,0.2],hb:2.0,eye:[0.16,0.12,0.32,0.06],eyeM:24,mouth:1,hat:'leaves',
+  sp:{head:[0.42,0.52,0.4],fur:107,face:[108,0.1,0.2],hb:2.0,eye:[0.16,0.12,0.32,0.06],eyeM:24,mouth:1,hat:'leaves',
    beard:{a:[0,-0.35,0.3],b:[0,-0.8,0.28],r0:0.14,r1:0.04,m:100},
-   body:[0.5,0.56],top:97,stripe:103,hip:[0.48,0.34,0.4],bot:97,leg:[0.22,0.2,0.2],foot:[0.28,0.12,0.36],shoe:103,arm:[0.15,0.12,0.09],sleeve:97,fore:97,hand:[0.16,100]}},
+   body:[0.5,0.56],top:107,stripe:108,hip:[0.48,0.34,0.4],bot:107,leg:[0.22,0.2,0.2],foot:[0.28,0.12,0.36],shoe:108,arm:[0.15,0.12,0.09],sleeve:107,fore:107,hand:[0.16,100]}},
  {name:'FLICKER',animal:"will-o'-wisp",scene:'TRANCE',tagHue:6,popHue:6,sfx:chime,pch:['*','o','.'],tagDy:1.0,R:2.4,
   blurb:'a floating ball of light that lures ravers deeper into the forest (the forest is a trance tent)',
   moves:[['LURE',mvLure],['HANDS UP',mvHands],['GLOW TRAIL',mvGlow]],
