@@ -2083,7 +2083,7 @@ const CTLGROUPS=()=>[
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 /* the version you are looking at: bump with every release (build = commit count) */
-const APP_VERSION='v1.30', APP_DATE='2026-12-10';
+const APP_VERSION='v1.31', APP_DATE='2026-12-10';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2124,10 +2124,10 @@ function partySettings(x,r,B,w){
 function sndCW(){ return narrow()?max(...openIdx().map(i=>ROSTER[i].name.length))+6:22; }
 function soundSettings(x,r,w,B){
   hpush(r,x,'SOUND SETTINGS',HUE0+(floor(B/2)%12),1); hpush(r,x+16,'click to switch, saved for next time',40,0.6);
-  let c=x; r++;
+  let c=x; r++; const n=narrow();   // shorter labels on a phone so the row fits
   c+=hswitch(r,c,'music (M)',!muted,()=>{ startAudio(); toggleMute(); },'snd:music');
-  c+=hswitch(r,c,'critter instruments (J)',BAND.on,toggleBand,'snd:band');
-  c+=hswitch(r,c,'critter voices',VOICE.on,toggleVoices,'snd:voice');
+  c+=hswitch(r,c,n?'instruments (J)':'critter instruments (J)',BAND.on,toggleBand,'snd:band');
+  c+=hswitch(r,c,n?'voices':'critter voices',VOICE.on,toggleVoices,'snd:voice');
   r++; hpush(r,x,'each critter (instrument + voice):',40,0.7); r++;
   const cw=sndCW(), per=max(1,floor(w/cw)); openIdx().forEach((i,j)=>{ const R=ROSTER[i], cc=x+(j%per)*cw, rr=r+floor(j/per);
     hswitch(rr,cc,(SLOT.includes(i)?'>':' ')+R.name,!CMUTE[R.name],()=>toggleCritterSound(R.name),'snd:'+R.name,R.tagHue); }); }
