@@ -2083,7 +2083,7 @@ const CTLGROUPS=()=>[
   [['G','place: '+(ENV?ENV.name.toLowerCase():''),()=>cycleSetting(1)],['K','colours: '+PALETTES[PALSEL].name.toLowerCase(),()=>cyclePalette(1)],['N','song',nextSong],['T','tour: '+TOURMODES[TOUR.mode],cycleTour,TOUR.mode>0]],
   [['A',VIBE.on?'vibes '+VIBE.score.toLocaleString('en-US'):'vibes: off',toggleTrophy],['U','share',shareRave],['?','help',toggleHelp],['H','hide',toggleHud]]];
 /* the version you are looking at: bump with every release (build = commit count) */
-const APP_VERSION='v1.29', APP_DATE='2026-12-10';
+const APP_VERSION='v1.30', APP_DATE='2026-12-10';
 const HELPCOLS=[
  [['MOUSE'],['drag','orbit the camera'],['scroll','tempo up / down'],['shift+scroll','zoom'],['click a critter','new dance move'],['shift+click critter','swap in another critter'],
   ['click the floor','toss a glowstick'],['click flying things','surprise effects'],['touch: pinch','zoom; two-finger swipe = tempo'],['touch: hold critter','swap it'],['drag a critter','move it; drop on a spot to swap'],['fling it off stage','STAGE DIVE'],[''],
@@ -2117,8 +2117,9 @@ function hswitch(r,c,lab,on,act,id,hue){ const t=(on?'[x] ':'[ ] ')+lab, hot=hov
   hpush(r,c,t,hot?42:on?(hue===undefined?47:NH(hue)):40,hot||on?1:0.55); BTN.push({r,c0:c,c1:c+t.length-1,act,label:id}); return t.length+3; }
 function partySettings(x,r,B,w){
   hpush(r,x,'PARTY SETTINGS',HUE0+((floor(B/2)+6)%12),1); r++;
-  const c=x+hswitch(r,x,'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'), dl='DJ deck on screen (shift+D)', fit=c+dl.length+4<=x+w;
-  hswitch(fit?r:r+1,fit?c:x,dl,DJ.show,toggleDeck,'set:deck'); }
+  const n=narrow(), sw=[[n?'random events':'random events (Y still sets one off)',EVT.on,toggleEvents,'set:events'],
+    [n?'DJ deck':'DJ deck on screen (shift+D)',DJ.show,toggleDeck,'set:deck'],[n?'dance battles':'dance battles (shift+B)',BATTLES_ON,toggleBattles,'set:battles']];
+  let c=x; for (const [lab,on,act,id] of sw){ if (c>x && c+lab.length+4>x+w){ r++; c=x; } c+=hswitch(r,c,lab,on,act,id); } }
 /* width of one critter switch: tight on a phone so all 24 fit */
 function sndCW(){ return narrow()?max(...openIdx().map(i=>ROSTER[i].name.length))+6:22; }
 function soundSettings(x,r,w,B){
@@ -2364,7 +2365,7 @@ function reqList(){
   const s0=c.stick; L.push(['GLOWSTICKS!! THROW THEM AT US','click the floor',()=>c.stick>=s0+3]);
   const pf0=c.perfect; L.push(['DANCE ON THE BEAT!!','click a critter right on the beat',()=>c.perfect>=pf0+3,25]);
   const sh0=c.shuffle; L.push(['SURPRISE ME','X',()=>c.shuffle>sh0]);
-  if (!BATTLE && !CHAL.on && CRIT[2]) L.push([pick(['DANCE BATTLE!! DANCE BATTLE!!','FIGHT! FIGHT! (BUT DANCING)','WE WANT A DANCE-OFF!!']),battleHow().replace('tap ACCEPT, or ',''),()=>!!BATTLE,30]);
+  if (BATTLES_ON && !BATTLE && !CHAL.on && CRIT[2]) L.push([pick(['DANCE BATTLE!! DANCE BATTLE!!','FIGHT! FIGHT! (BUT DANCING)','WE WANT A DANCE-OFF!!']),battleHow().replace('tap ACCEPT, or ',''),()=>!!BATTLE,30]);
   const p0=PALSEL; L.push(['IT\'S TOO BEIGE IN HERE','K',()=>PALSEL!==p0]);
   const want=pick(ROSTER.filter((r,i)=>isOpen(i)).map(r=>r.name).filter(n=>!on(n)));
   L.push(['WE WANT '+want+'!','shift+click a critter',()=>on(want),25]);
@@ -2752,7 +2753,7 @@ const BPTS={perfect:30,good:15,offbeat:20,sloppy:-10};
 const CHAL={on:false,t0:0,next:50+rnd()*30,dur:14};
 const CHALSAY=['YOU. ME. DANCEFLOOR. NOW.','BET YOU CAN\'T KEEP UP','DANCE BATTLE?? DANCE BATTLE!!','I\'VE SEEN BETTER MOVES ON A TOASTER','FACE ME, COWARD','STEP UP OR STEP OFF'];
 const battleHow=()=>narrow()?'tap ACCEPT, or MENU > dance battle':'shift+B';
-function chalTick(dt){ const busy=BATTLE||SAVER.on||TOUR.mode||!CRIT[2]||panelOpen()||(BRES&&T-BRES.t0<7);
+function chalTick(dt){ if (!BATTLES_ON){ CHAL.on=false; return; } const busy=BATTLE||SAVER.on||TOUR.mode||!CRIT[2]||panelOpen()||(BRES&&T-BRES.t0<7);
   if (CHAL.on){ if (BATTLE){ CHAL.on=false; return; }
     if (busy) { CHAL.t0+=dt; return; }
     if (T-CHAL.t0>CHAL.dur){ CHAL.on=false; CHAL.next=120+rnd()*90; const h=headWorld(CRIT[2],0.9);
@@ -2763,7 +2764,13 @@ function chalTick(dt){ const busy=BATTLE||SAVER.on||TOUR.mode||!CRIT[2]||panelOp
 /* the rival's speech bubble, over its head */
 function drawChalBubble(){ if (!CHAL.on || !CRIT[2]) return; const h=headWorld(CRIT[2],1.5), wob=0.08*sin(T*6), hot=fract(T*2)<0.5;
   text3('"'+CHAL.say+'"',h[0],h[1]+0.45+wob,h[2],hot?NH(0):NH(2),1,0); text3(narrow()?'[ tap ACCEPT ]':'[ shift+B to accept ]',h[0],h[1]+wob,h[2],47,0.9,0); }
-function startBattle(){ startAudio(); if (BATTLE || SAVER.on) return; if (showMenu) toggleMenu(); CHAL.on=false; CHAL.next=150+rnd()*90;
+/* dance battles can be switched off in the help panel (on by default, saved for next time) */
+let BATTLES_ON=true; try { if (localStorage.getItem('critterRaveBattles')==='off') BATTLES_ON=false; } catch(e){}
+function toggleBattles(){ BATTLES_ON=!BATTLES_ON; try { localStorage.setItem('critterRaveBattles',BATTLES_ON?'on':'off'); } catch(e){}
+  if (!BATTLES_ON){ CHAL.on=false; if (BATTLE){ BATTLE=null; BRES=null; } if (HYPE.req && /BATTLE|DANCE-OFF|FIGHT!/.test(HYPE.req.txt)) HYPE.req=null; }
+  toast(BATTLES_ON?'DANCE BATTLES ON':'DANCE BATTLES OFF  (no challenges, and shift+B does nothing)',BATTLES_ON?3:6); }
+function startBattle(){ startAudio(); if (BATTLE || SAVER.on) return; if (showMenu) toggleMenu();
+  if (!BATTLES_ON){ toast('DANCE BATTLES ARE OFF  (switch them back on in the help panel, ?)',5); return; } CHAL.on=false; CHAL.next=150+rnd()*90;
   const S=Math.ceil(CLK.B/4)*4+8; BRES=null; BATTLE={S,pips:[],you:0,riv:2,sc:[0,0],turn:-1,tsc:[],used:{},lastTap:-9,taps:0,perf:0,lb:-1,skill:clamp(0.55+0.06*BWINS.row,0.55,0.85),lean:0};
   toast('DANCE BATTLE!  '+CRIT[0].name+' (YOU) vs '+CRIT[2].name,5);
   sfx(airhorn); hype(10); }
